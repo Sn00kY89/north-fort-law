@@ -1,7 +1,7 @@
 -- CODENAME: NORTH FORT LAW: the "Paradise Taxi" phone app, drawn on the phone the player holds. Outside it is the dull
 -- app of a taxi firm (the cover); Jason presses Y and gets the black side: order, chat, rank, pay, hideouts.
 -- Lucia, or anyone who cannot be read, only ever sees the cover. Design
--- assalto.luau loads this module with require() and, every tick, calls M.input and M.screenStep with a context
+-- main.luau loads this module with require() and, every tick, calls M.input and M.screenStep with a context
 -- table (see the "ctx" fields used below).
 --
 -- How the page reaches the phone:
@@ -25,7 +25,6 @@ M.confirmUntil = nil :: number? -- X: waiting for the second press
 M.refuseUntil = nil :: number? -- turning down Hargrove's order: waiting for the second press
 M.page = "cover" -- or "ordine", "covi", "chat", "grado", "paga"
 M.talk = nil :: string? -- on the chat page: whose conversation is open; nil = the list
-M.probe = nil :: any -- the test page: { keys(hit), draw(tools) }
 M.sprites, M.dropped = 0, 0 -- drawn in the last tick, and left out because over the limit
 
 ---------------------------------------------------------------- look
@@ -63,7 +62,6 @@ local cap: number = LIMIT
 local waiting: any = nil -- what the second press of X is for
 local readUntil, released = 0, false -- the warning about missing loot: until when X does not confirm it, and whether X was let go since
 local backUntil = 0 -- B just used to leave the black side
-local probing = false -- the test page was on screen in the last tick
 local wasMission = true -- a mission already going on when the app opens does not count as starting
 
 local function sayOnce(key: string, text: string)
@@ -362,35 +360,44 @@ local function writeRight(xr: number, y: number, s: string, c: { number })
     write(xr - width(s), y, s, c)
 end
 
+-- VISE stops the whole script when one tick takes too many steps (120000): nothing here measures the same letters twice
 local function shorten(s: string, maxW: number): string
     if width(s) <= maxW then
         return s
     end
-    while #s > 1 and width(s .. "...") > maxW do
-        local n = #s - 1
-        while n > 0 and bit32.band(string.byte(s, n + 1), 0xC0) == 0x80 do -- a whole letter, never half of it
-            n -= 1
+    local room, w, n, i = maxW - width("..."), 0, 0, 1
+    while i <= #s do -- a whole letter at a time, never half of it
+        local _, after = charAt(s, i)
+        w += width(string.sub(s, i, after - 1))
+        if w > room and n > 0 then
+            break
         end
-        s = string.sub(s, 1, n)
+        n, i = after - 1, after
     end
-    return s .. "..."
+    return string.sub(s, 1, n) .. "..."
 end
 
-local function lines(s: string, maxW: number): { string }
-    local out, line = {}, ""
+-- the text in lines no wider than maxW, and the width of the widest
+local function lines(s: string, maxW: number): ({ string }, number)
+    local out, line, w, most = {}, "", 0, 0
+    local space = width(" ")
     for word in string.gmatch(s, "%S+") do
-        local try = if line == "" then word else line .. " " .. word
-        if line ~= "" and width(try) > maxW then
+        local ww = width(word)
+        if line ~= "" and w + space + ww > maxW then
             table.insert(out, line)
-            line = word
+            most = math.max(most, w)
+            line, w = word, ww
+        elseif line == "" then
+            line, w = word, ww
         else
-            line = try
+            line, w = line .. " " .. word, w + space + ww
         end
     end
     if line ~= "" then
         table.insert(out, line)
+        most = math.max(most, w)
     end
-    return out
+    return out, most
 end
 
 ---------------------------------------------------------------- the phone prop and our render target
@@ -406,6 +413,22 @@ local function findPhone(ped: string): string?
     return nil
 end
 
+-- true when the phone our page is on has not been in the hand for a second. Looked at four times a second
+local lost = { t = 0, since = nil :: number? }
+function M.away(c: any, ped: string?): boolean
+    ctx = c
+    if screen.phone == nil or ped == nil then
+        lost.since = nil
+        return false
+    end
+    if ctx.t < lost.t and lost.t - ctx.t < 1 then
+        return lost.since ~= nil and ctx.t - lost.since >= 1
+    end
+    lost.t = ctx.t + 0.25
+    lost.since = if findPhone(ped) == screen.phone then nil else lost.since or ctx.t
+    return lost.since ~= nil and ctx.t - lost.since >= 1
+end
+
 local function release()
     if screen.target < 0 then
         return
@@ -415,6 +438,7 @@ local function release()
     end
     ctx.call("GRAPHICS::_DEALLOCATE_RENDER_TARGET", "i32->", screen.target)
     screen.target, screen.previous, screen.phone = -1, -1, nil
+    lost.since = nil
 end
 
 function M.giveBack(c: any)
@@ -498,7 +522,7 @@ end
 
 -- the game must not take B as well: on the black pages it only goes back to the cover
 function M.holdsBack(c: any): boolean
-    return M.page ~= "cover" or probing or c.t < backUntil
+    return M.page ~= "cover" or c.t < backUntil
 end
 
 -- the page cannot be drawn: the caller falls back to the game's own list
@@ -598,25 +622,21 @@ function M.input(c: any): boolean
         released = true
     end
     local back = hit("BACKSPACE", "B")
-    if M.page == "cover" and not (M.probe and jason) then
+    if M.page == "cover" then
         if back then
             return true
         elseif jason and M.live and hit("Y", "Y") then
             turn(ctx.pagine()[1])
         end
         return false
-    elseif back and M.talk and not M.probe then
+    elseif back and M.talk then
         talkTo(nil)
         return false
     elseif back then
-        M.probe = nil
         turn("cover")
         backUntil = ctx.t + 0.4
         return false
     elseif not M.live then -- nothing on screen yet: no key does anything
-        return false
-    elseif M.probe then
-        M.probe.keys(hit)
         return false
     end
     local l = pages()
@@ -874,7 +894,7 @@ end
 
 local function paragraph(y: number, s: string, size: number, c: { number }): number
     setFont(size)
-    for _, l in lines(s, W - 64) do
+    for _, l in (lines(s, W - 64)) do
         write(32, y, l, c)
         y += size + 9
     end
@@ -1184,50 +1204,79 @@ end
 
 -- the messages, one card each, his on the left and Jason's on the right, the newest at the bottom. The rows are worked out again only
 -- when the messages or the language change
+local BIG, ROW = 27, 35 -- the letters of the messages and their lines: the sprites are few, large letters fill the page
+local HOUR, HOUR_ROW = 17, 29
+local CHAT_LIMIT = 345 -- a little over the other pages: the game itself stops at 400 for all the scripts
 local BUBBLE = 3 -- sprites of a message's card: no border, there are many
 local ASIDE = 56 -- the side a card leaves free, at least
+local AT_ONCE = 3 -- messages laid out in one tick; the older ones follow in the next ticks, above
+local laid: { [string]: any } = {} -- the messages already laid out
+local inks: { [string]: number } = {} -- sprites of the small texts: days and hours
+local function inkOf(s: string): number
+    if inks[s] == nil then
+        setFont(14)
+        inks[s] = letters(s)
+    end
+    return inks[s]
+end
 local function chatRows()
     local state = ctx.chat_giro()
-    if state == chat.key then
+    if state == chat.key and chat.whole then
         return
     end
-    local list = ctx.chat(M.talk)
+    if state ~= chat.key or chat.list == nil then
+        chat.list = ctx.chat(M.talk)
+    end
+    local list = chat.list
+    local todo, from = AT_ONCE, #list + 1
+    while from > 1 do -- from the newest up
+        local m = list[from - 1]
+        local key = (if m.mio then "1" else "0") .. m.testo
+        if laid[key] == nil then
+            if todo == 0 then
+                break
+            end
+            todo -= 1
+            setFont(BIG)
+            local text, w = lines(m.testo, W - 28 - ASIDE - 32)
+            local q = {}
+            for k, l in text do
+                q[k] = letters(l)
+            end
+            laid[key] = { text = text, q = q, w = math.max(40, w) + 32 }
+        end
+        from -= 1
+    end
     local rows = {}
     chat.days, chat.dayInk = {}, 0
-    for i, m in list do
+    for i = from, #list do
+        local m = list[i]
         if m.data then
-            setFont(14)
-            chat.days[i], chat.dayInk = m.data, math.max(chat.dayInk, letters(m.data) + 2)
+            chat.days[i], chat.dayInk = m.data, math.max(chat.dayInk, inkOf(m.data) + 2)
         end
         local c = if m.mio then COL.mine else COL.his
         if m.giorno then
-            setFont(14)
-            table.insert(rows, { h = 44, n = i, s = m.giorno, q = letters(m.giorno) + 2 })
+            table.insert(rows, { h = 44, n = i, s = m.giorno, q = inkOf(m.giorno) + 2 })
         elseif i > 1 then
             table.insert(rows, { h = 12, n = i, q = 0 })
         end
-        setFont(20)
-        local text, w = lines(m.testo, W - 28 - ASIDE - 32), 40
-        for _, l in text do
-            w = math.max(w, width(l))
-        end
-        w += 32
+        local l = laid[(if m.mio then "1" else "0") .. m.testo]
+        local w = l.w
         local x = if m.mio then W - 14 - w else 14 -- as wide as its longest line
         table.insert(rows, { h = 10, n = i, card = c, x = x, w = w, q = BUBBLE })
-        for _, l in text do
-            table.insert(rows, { h = 27, n = i, s = l, card = c, x = x, w = w, q = letters(l) })
+        for k, t in l.text do
+            table.insert(rows, { h = ROW, n = i, s = t, card = c, x = x, w = w, q = l.q[k] })
         end
         if m.ora ~= "" then
-            setFont(14)
-            table.insert(rows, { h = 24, n = i, s = m.ora, small = true, card = c, x = x, w = w, q = letters(m.ora), mine = m.mio })
+            table.insert(rows, { h = HOUR_ROW, n = i, s = m.ora, small = true, card = c, x = x, w = w, q = inkOf(m.ora), mine = m.mio })
         else
             table.insert(rows, { h = 8, n = i, card = c, x = x, w = w, q = 0 })
         end
     end
-    if chat.key ~= "" and chat.up > 0 then -- reading an older one: what is on screen stays there
+    if chat.whole and chat.key ~= "" and chat.up > 0 then -- reading an older one: what is on screen stays there
         chat.up = math.max(0, chat.up + #rows - #chat.rows)
     end
-    chat.key, chat.rows, chat.count = state, rows, #list
+    chat.key, chat.rows, chat.count, chat.whole = state, rows, #list, from == 1
 end
 
 local function dayLine(y: number, day: string)
@@ -1261,7 +1310,8 @@ local function chatPage(alone: boolean)
     end
     local room = H - 62 - y0
     -- only what fits both the screen and the sprites. From the oldest down: how far up it goes
-    local ink = LIMIT - quads - 3 - BUBBLE - chat.dayInk -- the bar on the side, a card cut in two and the day on top
+    cap = CHAT_LIMIT
+    local ink = CHAT_LIMIT - quads - 3 - BUBBLE - chat.dayInk -- the bar on the side, a card cut in two and the day on top
     local all, used, fit = 0, 0, 0
     for _, r in rows do
         all += r.h
@@ -1309,10 +1359,10 @@ local function chatPage(alone: boolean)
             while i < k do
                 local s = rows[i].s
                 if s and rows[i].small then
-                    setFont(14)
+                    setFont(HOUR)
                     writeRight(r.x + r.w - 14, y + 5, s, if r.n > chat.count - chat.fresh and not rows[i].mine then COL.blue else COL.soft)
                 elseif s then
-                    setFont(20)
+                    setFont(BIG)
                     write(r.x + 16, y + 5, s, COL.text)
                 end
                 y += rows[i].h
@@ -1340,7 +1390,6 @@ function M.screenStep(c: any, ped: string?, open: boolean)
         release()
         if not open then
             turn("cover")
-            probing = false
             screen.lookups = 0
             wasMission = true
         end
@@ -1355,7 +1404,6 @@ function M.screenStep(c: any, ped: string?, open: boolean)
     local ok, err = pcall(function()
         quads, M.dropped = 0, 0
         cap = LIMIT
-        probing = false
         local jason = guard() -- the character may have changed since the last tick: before anything is drawn
         if M.page == "cover" then
             cover(jason)

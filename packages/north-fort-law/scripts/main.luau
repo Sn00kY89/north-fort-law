@@ -12,18 +12,18 @@ local GameUI = require("game_ui")
 local MenuBridge = require("menu_bridge")
 local Prompt = require("prompt_helpers")
 local NpcDirector = require("npc_director")
-local Cassone = require("assalto_cassone")
-local Rinforzi = require("assalto_rinforzi")
-local Scudo = require("assalto_scudo")
-local Stato = require("assalto_stato")
-local Casa = require("assalto_casa")
-local Messaggi = require("assalto_messaggi")
-local Baule = require("assalto_baule")
-local Busta = require("assalto_busta")
-local Ordine = require("assalto_ordine")
-local Quota = require("assalto_quota")
-local Fuori = require("assalto_fuori")
-local Nativi = require("assalto_nativi")
+local Cassone = require("@/assalto_cassone")
+local Rinforzi = require("@/assalto_rinforzi")
+local Scudo = require("@/assalto_scudo")
+local Stato = require("@/assalto_stato")
+local Casa = require("@/assalto_casa")
+local Messaggi = require("@/assalto_messaggi")
+local Baule = require("@/assalto_baule")
+local Busta = require("@/assalto_busta")
+local Ordine = require("@/assalto_ordine")
+local Quota = require("@/assalto_quota")
+local Fuori = require("@/assalto_fuori")
+local Nativi = require("@/assalto_nativi")
 
 ---------------------------------------------------------------- impostazioni
 
@@ -207,13 +207,13 @@ D.tipi = D.tipi or {} -- [nome covo] = tipo visto
 
 -- lingua: sempre quella del gioco (deciso il 27/12), riletta due volte al secondo. LOCALIZATION::GET_CURRENT_LANGUAGE da' il joaat della sigla: "it" e "de" visti
 -- in gioco; delle altre si accettano tutte le forme note. Una lingua che non c'e' = inglese. I testi: assalto_testi (it, en), gli altri uno per file
-local okTESTI, TESTI = pcall(require, "assalto_testi")
+local okTESTI, TESTI = pcall(require, "@/assalto_testi")
 if not okTESTI or type(TESTI) ~= "table" then
     TESTI = { it = {}, en = {} }
     log("testi non caricati: " .. tostring(TESTI))
 end
 for _, l in { "es", "fr", "de", "pt" } do
-    local ok, t = pcall(require, "assalto_testi_" .. l)
+    local ok, t = pcall(require, "@/assalto_testi_" .. l)
     if ok and type(t) == "table" then
         TESTI[l] = t
     else
@@ -1951,27 +1951,26 @@ end, dal = function(h: string, c: any): number
 end })
 Scudo.inizia({ log = log, vicini = vicini, criminali = criminali, pos = pos, esiste = esiste, morto = morto, giu = Fuori.giu, a_terra = Fuori.a_terra,
     nostro = Rinforzi.nostro })
--- porte e vicini della base (lib\assalto_casa.luau)
+-- vicini e officina della base (lib\assalto_casa.luau)
 Casa.inizia({ calmo = Cassone.calma, veicoli = function(): any return Cassone.veicoli end, visto = Baule.visto, usata = Baule.usata, sua = Baule.sua, carico = Baule.carico,
     libero = function(): boolean -- non leggibile = in missione
         local ok, m = pcall((vise :: any).gameui.mission_flag)
         return ok and m == false
-    end, log = log, D = D, salva = salva, valido = valid, esiste = esiste, morto = morto, pos = pos, vicini = vicini,
+    end, log = log, D = D, esiste = esiste, morto = morto, pos = pos, vicini = vicini,
     nostro = Rinforzi.nostro, gang = function(h: string): boolean
         local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
         return ok and gang_hash()[chiave(m)] ~= nil
     end, taxi = function(): any -- l'officina e' casa da quando ci si consegna
         return if D.intro.fase == "attivo" or D.intro.fase == "consegna" then Baule.PUNTO else nil
-    end, avviso = function(k: string)
-        avviso(T("t_porta"), T(k))
     end })
 -- il cassettone e la cassaforte dell'officina (lib\assalto_arredo.luau)
-Cassone.arredo = require("assalto_arredo")
+Cassone.arredo = require("@/assalto_arredo")
+Cassone.icone = require("@/assalto_icone")
 Cassone.arredo.inizia({ log = log, Cassone = Cassone, esiste = esiste, D = D, salva = salva, spostato = via_prompt, casa = function(): boolean
     return D.intro.fase == "attivo" or D.intro.fase == "consegna"
 end })
 -- "Chiama rinforzi" (lib\assalto_rinforzi.luau)
-Cassone.veicoli = require("assalto_veicoli")
+Cassone.veicoli = require("@/assalto_veicoli")
 Cassone.veicoli.inizia({ log = log, annuncia = Cassone.annuncia })
 Cassone.veicoli.aggancia(require("npc_director"))
 Rinforzi.inizia({ T = T, log = log, vicini = vicini, annuncia = Cassone.annuncia, criminali = criminali, pos = pos, esiste = esiste, morto = morto,
@@ -1999,8 +1998,8 @@ Messaggi.inizia({ log = log, call = call, D = D, salva = salva, morto = morto, v
 
 -- la consegna nel baule e la busta (lib\assalto_baule.luau, lib\assalto_busta.luau)
 do
-    local okI, Incontro = pcall(require, "assalto_incontro")
-    local okV, Via = pcall(require, "assalto_ritiro") -- senza, il taxi resta com'e'
+    local okI, Incontro = pcall(require, "@/assalto_incontro")
+    local okV, Via = pcall(require, "@/assalto_ritiro") -- senza, il taxi resta com'e'
     Baule.inizia({ log = log, vuota = Casa.vuota, calma = Cassone.calma, annuncia = Cassone.annuncia, via_taxi = if okV then Via else nil, D = D, T = T, soldi = soldi, valori = REFURTIVA, tetto = TETTO_PAGA, base = if okI then Incontro.base else nil,
         avviso = function(testo: string)
             avviso(T("t_consegna"), testo)
@@ -2014,16 +2013,13 @@ do
         ritiro = function(): boolean
             return ritiro ~= nil
         end,
-        vale = function(): boolean
-            return true
-        end,
         prova = function(): boolean
             return D.intro.fase == "consegna"
         end,
         pagati = introduzione.pagati,
         segna = ricorda_op, inventario = inventario, quantita = quantita, mano = borsone_in_mano, chi = personaggio, jason = Messaggi.jason,
         morto = morto, esiste = esiste, manda = Messaggi.manda })
-    Busta.inizia({ log = log, D = D, T = T, soldi = soldi, salva = salva, Prompt = Prompt, Cassone = Cassone, tasca = tasca, tasca_max = TASCA_MAX,
+    Busta.inizia({ log = log, D = D, T = T, soldi = soldi, salva = salva, Prompt = Prompt, tasca = tasca, tasca_max = TASCA_MAX,
         avviso = function(testo: string)
             avviso(T("t_busta"), testo)
         end,
@@ -2105,10 +2101,10 @@ end
 
 -- app del telefono, "Paradise Taxi": vise.gameui.phone.app_add con un'icona, poi app_poll a telefono aperto.
 -- Se il nome cambia (oggi e' uguale nelle due lingue) si toglie e si rimette. C'e' solo in una partita sbloccata: Hargrove ha gia' scritto, oppure usavi gia' la mod (Messaggi.sbloccata).
-local tel = { icona = nil :: string?, t = 0, prove = 0, nome = "", id = nil :: number?, aperta = false, serve = false, vecchia = false, ripiego = false }
-local ICONE = { { "assalto/taxi_icona.png", "assalto_taxi_icona" }, { "assalto/icon.png", "assalto_icon" } } -- la seconda se la prima e' rifiutata
+local tel = { icona = nil :: string?, t = 0, prove = 0, nome = "", id = nil :: number?, aperta = false, schermata = nil :: number?, riapri = nil :: number?, chiusa_t = -1, serve = false, vecchia = false, ripiego = false }
+local ICONE = { { "@/assets/taxi_icona.png", "assalto_taxi_icona" }, { "@/assets/icon.png", "assalto_icon" } } -- la seconda se la prima e' rifiutata
 -- la pagina dell'app sul telefono (lib\assalto_tel.luau)
-local okTEL, TEL = pcall(require, "assalto_tel")
+local okTEL, TEL = pcall(require, "@/assalto_tel")
 if not okTEL then
     log("pagina del telefono non caricata: " .. tostring(TEL))
     TEL = nil
@@ -2206,6 +2202,16 @@ local function icona_tel_passo(g: any, dt: number)
     log("app Operazioni sul telefono: " .. tostring(tel.id) .. " " .. tostring(terr))
 end
 
+local function pagina_chiusa(perche: string)
+    if tel.aperta then
+        log("app Operazioni chiusa: " .. perche)
+        tel.chiusa_t = tel_ctx.t
+    end
+    tel.aperta = false
+    if TEL then
+        pcall(TEL.screenStep, tel_ctx, nil, false)
+    end
+end
 local function telefono_passo(dt: number)
     local g = (vise :: any).gameui
     if type(g) ~= "table" or type(g.phone) ~= "table" then
@@ -2221,16 +2227,31 @@ local function telefono_passo(dt: number)
     end
     tel_ctx.t = orologio()
     if chiuso then
-        tel.aperta, tel.ripiego = false, false
-        if TEL then
-            pcall(TEL.screenStep, tel_ctx, nil, false)
-        end
+        pagina_chiusa("telefono chiuso")
+        tel.ripiego, tel.riapri = false, nil
         icona_tel_passo(g, dt)
         return
     end
+    -- riposto e ripreso in fretta il telefono puo' non risultare mai chiuso: pero' la sua schermata si rifa', e il gioco le conta
+    local oks, s = pcall(g.phone.screen_state)
+    local schermata = if oks and type(s) == "table" then s.home_clear_generation else nil
+    if tel.aperta then
+        local rifatta = schermata and tel.schermata and schermata ~= tel.schermata
+        if rifatta or (TEL and TEL.away(tel_ctx, me())) then -- la pagina era su un telefono che non e' piu' in mano
+            pagina_chiusa(if rifatta then "telefono riposto" else "telefono non piu' in mano")
+        end
+        tel.schermata = tel.schermata or schermata
+    end
     local ok, aperta = pcall(g.phone.app_poll, tel.id)
-    if ok and aperta == tel.id and not tel.aperta then
-        tel.aperta = true
+    if ok and aperta == tel.id then
+        if tel.aperta then
+            log("app Operazioni: premuta di nuovo, e' gia' aperta")
+        else
+            tel.riapri = math.max(tel_ctx.t, tel.chiusa_t + 0.5) -- il gioco disegna un attimo dopo di noi: lo schermo appena ridato non si riprende subito
+        end
+    end
+    if tel.riapri and tel_ctx.t >= tel.riapri then
+        tel.aperta, tel.schermata, tel.riapri = true, schermata, nil
         log("app Operazioni aperta")
     end
     if not Messaggi.sbloccata() then -- caricata col telefono aperto una partita senza app: si toglie appena lo chiudi
@@ -2254,7 +2275,7 @@ local function telefono_passo(dt: number)
         if not oki then
             log("app: tasti: " .. tostring(chiudi))
         elseif chiudi then
-            tel.aperta = false
+            pagina_chiusa("tasto B")
         end
     end
     local p = me()
@@ -2425,7 +2446,7 @@ local bridge = MenuBridge.new()
 local page = bridge:add_menu("assalto", T("mod"), T("f4_desc"))
 local voglio: { string } = {}
 -- voci del menu: { id, chiave del testo }
-local VOCI = { { "operazioni", "f4_elenco" }, { "porta", "f4_porta" }, { "covo", "f4_covo" },
+local VOCI = { { "operazioni", "f4_elenco" }, { "covo", "f4_covo" },
     { "refurtiva", "f4_ref" }, { "grado", "f4_grado" }, { "voci", "f4_voci" } }
 local ignora_fino = 0 -- appena le righe cambiano non si ascolta: una pressione doppia cadrebbe su un'altra riga
 local function nuova_voce(pagina: any, id: string, testo: string, spiega: string)
@@ -2565,12 +2586,12 @@ bridge:sync(true)
 ---------------------------------------------------------------- introduzione: collega assalto_intro al resto
 
 do
-    local okI, Intro = pcall(require, "assalto_intro")
+    local okI, Intro = pcall(require, "@/assalto_intro")
     if not okI then
         log("introduzione non caricata: " .. tostring(Intro))
         Intro = nil
     end
-    local okP, Prova = pcall(require, "assalto_prova")
+    local okP, Prova = pcall(require, "@/assalto_prova")
     if not okP then
         log("primo assalto non caricato: " .. tostring(Prova))
     end
@@ -2578,8 +2599,8 @@ do
         Prova = nil
     end
     -- gli incarichi di Hargrove dopo l'introduzione e gli incontri di promozione; se uno manca resta l'elenco
-    local okC, Incarichi = pcall(require, "assalto_incarichi")
-    local okM, Promozioni = pcall(require, "assalto_promozioni")
+    local okC, Incarichi = pcall(require, "@/assalto_incarichi")
+    local okM, Promozioni = pcall(require, "@/assalto_promozioni")
     if not okC or not okM then
         log("incarichi non caricati: " .. tostring(if okC then Promozioni else Incarichi))
         Promozioni = nil
@@ -2623,7 +2644,7 @@ do
         end, avviso = function(k: string, ...)
             avviso(T("t_operazioni"), T(k, ...))
         end })
-        local okVo, Voce = pcall(require, "assalto_voce")
+        local okVo, Voce = pcall(require, "@/assalto_voce")
         if okVo then
             Voce.inizia({ log = log, me = me, acceso = function(): boolean
                 return not D.muto
@@ -2713,9 +2734,6 @@ do
             end,
             paga_detta = function(): boolean -- l'ultima consegna e' stata pagata, e Hargrove l'ha gia' scritto
                 return D.busta_da ~= 1 and not Messaggi.in_coda("ris_paga_")
-            end,
-            al_taxi = function(): boolean
-                return true
             end,
             in_coda = Messaggi.in_coda, scarta = Messaggi.scarta,
             base = if Prova then Prova.CENTRO else nil }
@@ -3020,8 +3038,6 @@ local function obbedisci(w: string, p: string)
         if c then
             inizia(c)
         end
-    elseif w == "porta" then
-        Casa.cerca(p)
     elseif w == "covo" then
         table.insert(D.covi, { nome = "Covo " .. (#D.covi + 1), n = #D.covi + 1, mio = true, x = x, y = y, z = z })
         salva()
@@ -3117,7 +3133,7 @@ local function stile_icona(): number
     local mappa = (GameUI :: any).map
     if scudo_stile == nil and scudo_prove < 6 and type(mappa) == "table" and mappa.sprite and mappa.style then
         scudo_prove += 1
-        local ok, disegno, perche = pcall(mappa.sprite, SCUDO_MAPPA, { image = "assalto/mappa.png", frame = "none" })
+        local ok, disegno, perche = pcall(mappa.sprite, SCUDO_MAPPA, Cassone.icone("mappa"))
         if ok and disegno then
             ok, scudo_stile, perche = pcall(mappa.style, SCUDO_MAPPA,
                 { parent = vise.joaat("BLIP_STYLE_SAFEHOUSE"), sprite = disegno, size = 1.25 })
@@ -3288,10 +3304,6 @@ vise.on_tick(function(dt: number)
                 consegna_errore = errb
                 log(nome .. ": errore: " .. tostring(errb))
             end
-        end
-        if libero and tick_tempo > 20 and Cassone.arredo.trasloco then -- aveva messo la base da un'altra parte
-            Cassone.arredo.trasloco = nil
-            avviso(T("mod"), T("agg_avviso"))
         end
         local okv, errv = pcall(Cassone.veicoli.passo, dt, p)
         if not okv and Cassone.veicoli.errore ~= tostring(errv) then

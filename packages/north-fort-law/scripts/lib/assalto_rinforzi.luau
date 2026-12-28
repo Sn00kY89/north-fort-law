@@ -9,7 +9,7 @@
 local NpcDirector = require("npc_director")
 
 local M = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
 M.MASSIMO = 3 -- chiamate per operazione
 M.PAUSA = 60 -- secondi tra due chiamate
@@ -40,7 +40,7 @@ local chiesto_modello = false
 local escluse: { [string]: boolean } = {} -- auto e agenti dello stesso modello che c'erano gia': mai nostri
 local da_togliere: { any } = {} -- { h, tipo, prove, colpi, nostra }
 local COLPI = 6 -- prove per togliere la volante, una ogni mezzo secondo: in gioco insistere non e' mai servito
-local Veicoli = require("assalto_veicoli") -- ritrova quello che si chiede al gioco
+local Veicoli = require("@/assalto_veicoli") -- ritrova quello che si chiede al gioco
 local GameUI = require("game_ui")
 
 ---------------------------------------------------------------- base

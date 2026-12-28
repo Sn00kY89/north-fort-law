@@ -2,7 +2,7 @@
 -- Finding, placing and removing an object of ours (the chest and the safe, assalto_arredo.luau), and knowing when a search is safe.
 -- VISE::_CREATE_OBJECT gives no handle back, so an object is looked up by model at its place, before and after asking.
 local M: any = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
 local VUOTO = string.rep("\0", 16)
 

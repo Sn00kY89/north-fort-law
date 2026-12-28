@@ -4,11 +4,11 @@
 local GameUI = require("game_ui")
 local Prompt = require("prompt_helpers")
 local NpcDirector = require("npc_director")
-local okB, Brindisi = pcall(require, "assalto_brindisi") -- la birra dell'incontro da Comandante; senza, il resto funziona uguale
+local okB, Brindisi = pcall(require, "@/assalto_brindisi") -- la birra dell'incontro da Comandante; senza, il resto funziona uguale
 Brindisi = if okB then Brindisi else nil
 
 local M: any = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 local K: any = nil -- log, T, avviso, voce (facoltativa)
 
 local MONTAGNE = "0xAB8A9425D879B1C4" -- vise-validate: model-hash
@@ -85,7 +85,7 @@ local CAPI = { 0x000E4270, 0x1E30A532, 0x5F48C201, 0x8C104169, 0xD078890E, 0xDE2
 
 ---------------------------------------------------------------- base
 
-local Veicoli = require("assalto_veicoli") -- ritrova quello che si chiede al gioco
+local Veicoli = require("@/assalto_veicoli") -- ritrova quello che si chiede al gioco
 
 local VUOTO = string.rep("\0", 16)
 local function scrivi(t: string)
@@ -1662,7 +1662,7 @@ local function esce(perche: string)
 end
 local function molla_auto(via: boolean?)
     local n = M.di("Stanier")
-    if n and (M.prova or via) then -- lui era dentro
+    if n and via then -- lui era dentro
         table.remove(nostri, table.find(nostri, n))
         table.insert(da_togliere, n)
     elseif n then

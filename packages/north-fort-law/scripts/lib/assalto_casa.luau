@@ -1,18 +1,11 @@
 --!strict
--- The base as a home: its doors stay unlocked and the people around leave you alone.
---   Doors: found with rays from where you stand (menu F4, only on request, on foot), then kept unlocked while you are near.
+-- The base as a home: the people around leave you alone, and the workshop is free to drive in.
 --   Neighbours: near the locker, and never during a fight at a hideout, you are not a trespasser nor a suspect, and the
 --   people around do not react on their own; whoever attacks you anyway is stopped. All of it is undone when you leave.
--- Door calls proven in game on other doors (camion.luau, Florinida's gate); the neighbours' part has yet to be proven.
 local M = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
-local PORTA = 4 -- metri: le porte da sbloccare sono quelle a portata di mano
-local PORTE_VIA = 45 -- metri: oltre, la porta torna al gioco
-local PORTA_MISSIONE = 10 -- metri: in missione torna al gioco solo da qui in la', per non chiuderti dentro
-local DENTRO, FUORI = 25, 35 -- metri dal cassettone o dallo spogliatoio, il piu' vicino
-local RAGGI = 216
-local ALTEZZE = { -0.4, 0.3, 1.0 }
+local DENTRO, FUORI = 25, 35 -- metri dallo spogliatoio o dal taxi, il piu' vicino
 
 local TRANQUILLI = {
     { "PED::_SET_ROBBERY_IGNORES_PED", "furto" },
@@ -21,9 +14,7 @@ local TRANQUILLI = {
     { "LAW::_SUPPRESS_WITNESS_REPORTS_FOR_PED", "denunce" },
 }
 
-local K: any = nil -- log, D, salva, avviso, valido, esiste, morto, pos, vicini, nostro
-local giro: any = nil -- lettura in corso: { x, y, z, i, visti, porte }
-local chieste: { [string]: number } = {} -- quante volte si e' chiesto lo sblocco; 100 = aperta
+local K: any = nil -- log, D, esiste, morto, pos, vicini, nostro
 local chi: string? = nil -- chi e' di casa adesso
 local LASCIA = 40 -- metri dallo stesso punto: oltre, un vicino torna a reagire da solo
 local calmi: { [string]: boolean } = {} -- vicini che adesso non reagiscono da soli
@@ -48,135 +39,6 @@ end
 
 function M.inizia(k: any)
     K = k
-    K.D.porte = K.D.porte or {} -- { { id, x, y } }
-end
-
----------------------------------------------------------------- porte
-
-local function rendi(id: string)
-    if chieste[id] then
-        chieste[id] = nil
-        n("OBJECT::_CLEAR_DOOR_FLAGS_REQUEST", "u64,b->", id, true)
-        K.log("porta: ridata al gioco " .. id)
-    end
-end
-
--- dal menu F4: cerca le porte attorno a te
-function M.cerca(p: string)
-    if giro then
-        return
-    end
-    local x, y, z = K.pos(p)
-    if x == nil or not si("PED::IS_PED_ON_FOOT", "h->b", p) then
-        K.avviso("porta_a_piedi")
-        return
-    end
-    giro = { x = x, y = y, z = z, i = 0, visti = {}, porte = {} }
-    K.avviso("porta_cerco")
-end
-
-local function fine_giro()
-    local g = giro
-    giro = nil
-    local nuove = 0
-    for _, t in g.porte do
-        local gia = false
-        for _, v in K.D.porte do
-            gia = gia or v.id == t.id
-        end
-        if not gia then
-            nuove += 1
-            table.insert(K.D.porte, t)
-        end
-    end
-    K.log(string.format("porte: %d vicine, %d nuove", #g.porte, nuove))
-    if #g.porte == 0 then
-        K.avviso("porta_nessuna")
-        return
-    end
-    if nuove == 0 then -- gia' tue: le restituisci
-        for _, t in g.porte do
-            for i = #K.D.porte, 1, -1 do
-                if K.D.porte[i].id == t.id then
-                    table.remove(K.D.porte, i)
-                end
-            end
-            rendi(t.id)
-        end
-        K.salva()
-        K.avviso("porta_ridata")
-        return
-    end
-    K.salva()
-    K.avviso("porta_ok")
-end
-
-local function guarda(g: any, e: string)
-    if not K.valido(e) or g.visti[e] then
-        return
-    end
-    g.visti[e] = true
-    -- la domanda "che porta sei" si fa solo a una porta: su altri oggetti non e' sicura
-    if not si("ENTITY::IS_ENTITY_AN_OBJECT", "h->b", e) or not si("OBJECT::_IS_PROP_A_DOOR", "h->b", e) then
-        return
-    end
-    local x, y = K.pos(e)
-    if x == nil or lontano(x, y, g.x, g.y) > PORTA then
-        return
-    end
-    local ok, id = n("OBJECT::_GET_DOOR_FROM_ENTITY", "h->u64", e)
-    if not ok or id == nil or id == 0 or not si("OBJECT::_HAS_DOOR_BEEN_REGISTERED", "u64->b", id) then
-        K.log("porta senza numero: " .. tostring(id))
-        return
-    end
-    K.log(string.format("porta %s a %.2f, %.2f, chiusa a chiave: %s", tostring(id), x, y,
-        tostring(si("OBJECT::_IS_LOCKED_DOOR", "u64->b", id))))
-    table.insert(g.porte, { id = tostring(id), x = x, y = y })
-end
-
-local function giro_passo(p: string)
-    local g = giro
-    for _ = 1, 12 do
-        local a = math.rad(math.floor(g.i / 3) * 5)
-        local su = ALTEZZE[g.i % 3 + 1]
-        g.i += 1
-        local ok, raggio = n("0x5CE1AA79C886F927", "v3,v3,i32,h,i32->i32", g.x, g.y, g.z + su,
-            g.x + math.cos(a) * (PORTA + 2), g.y + math.sin(a) * (PORTA + 2), g.z + su, 17, p, 0)
-        if ok and type(raggio) == "number" then
-            local colpito, dove, normale, chi_e = buffer.create(16), buffer.create(32), buffer.create(32), buffer.create(16)
-            local oks, stato = n("0xAEF704E212175383", "i32,buf,buf,buf,buf,b->i32", raggio, colpito, dove, normale, chi_e, false)
-            if oks and stato == 2 and buffer.readu8(colpito, 0) ~= 0 then
-                guarda(g, buffer.readstring(chi_e, 0, 16))
-            end
-        end
-    end
-    if g.i >= RAGGI then
-        fine_giro()
-    end
-end
-
-local function porte_passo(px: number, py: number, missione: boolean)
-    for _, t in K.D.porte do
-        -- in missione le porte sono della storia: si ridanno appena sei lontano, e non se ne sbloccano altre
-        if lontano(px, py, t.x, t.y) > (if missione then PORTA_MISSIONE else PORTE_VIA) then
-            rendi(t.id)
-        elseif missione then
-            continue
-        elseif si("OBJECT::_HAS_DOOR_BEEN_REGISTERED", "u64->b", t.id) then
-            local chiusa = si("OBJECT::_IS_LOCKED_DOOR", "u64->b", t.id)
-            local volte = chieste[t.id] or 0
-            if chiusa and volte < 5 then
-                chieste[t.id] = volte + 1
-                local ok = n("OBJECT::_REQUEST_SET_DOOR_FLAGS", "u64,b,i32,i32,i32->", t.id, true, 1, 0, 0)
-                K.log("porta: sblocco chiesto " .. t.id .. (if ok then "" else " (rifiutato)"))
-            elseif not chiusa and volte > 0 and volte < 100 then
-                chieste[t.id] = 100
-                K.log("porta aperta " .. t.id)
-            elseif chiusa and volte == 100 then
-                chieste[t.id] = 0 -- il gioco l'ha richiusa: si richiede
-            end
-        end
-    end
 end
 
 ---------------------------------------------------------------- vicini
@@ -638,18 +500,12 @@ end
 local sec, quarto = 0, 0
 -- calma: nessuna lotta in corso a un covo, nessuna missione della storia (missione: c'e' una missione)
 function M.passo(p: string, px: number, py: number, dt: number, calma: boolean, missione: boolean)
-    if giro then
-        giro_passo(p)
-    end
     sec += dt
     if sec < 0.25 then
         return
     end
     sec = 0
-    quarto = (quarto + 1) % 4 -- porte e lettura dei vicini una volta al secondo, in momenti diversi
-    if quarto == 2 then
-        porte_passo(px, py, missione)
-    end
+    quarto = (quarto + 1) % 4 -- officina e lettura dei vicini una volta al secondo, in momenti diversi
     vicini_passo(p, px, py, calma, quarto == 0)
     if quarto == 1 then
         officina_passo(p, px, py, missione)
@@ -668,24 +524,16 @@ function M.scorda()
     molla_tutti()
     lascia_presi()
     cancello(false)
-    giro, off = nil, {}
-    for _, t in K.D.porte do
-        rendi(t.id) -- se la richiesta e' sopravvissuta al caricamento, non resta in giro
-    end
-    chieste = {}
+    off = {}
     if chi then
         esci_di_casa()
     end
 end
 
 function M.via()
-    giro = nil
     molla_tutti()
     lascia_presi()
     cancello(false)
-    for _, t in K.D.porte do
-        rendi(t.id)
-    end
     if chi then
         esci_di_casa()
     end

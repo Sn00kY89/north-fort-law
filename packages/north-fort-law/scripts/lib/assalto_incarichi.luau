@@ -10,7 +10,7 @@
 --   fuori, avv e ult: vedi "fuori dalla contea" qui sotto
 -- Fuori dalla contea di Vice-Dale (c.contea) Hargrove manda solo dopo la promozione al grado 2; prima nemmeno per ripiego, e
 -- nemmeno nei covi scoperti dal giocatore, dove la contea non si sa. Il primo ordine da li' in poi e' fuori, con ord_fuori_1.
--- K = quello di assalto_prova piu': grado(), lista() (l'elenco e' aperto), paga_detta(), al_taxi(),
+-- K = quello di assalto_prova piu': grado(), lista() (l'elenco e' aperto), paga_detta(),
 -- in_coda(inizio), scarta(inizio), base = { x, y } (la Paradise Taxi)
 local M: any = {}
 local K: any = nil
@@ -223,9 +223,7 @@ local function mia(c: any, o: any, p: string, dt: number)
     elseif o.fase == "pulito" or o.fase == "rientro" then
         if K.D.inc.testo ~= "ok" then
             K.D.inc.testo = "ok"
-            if K.al_taxi() then -- i due testi parlano dell'officina
-                K.manda(if Q.spari then "ris_ok_2" else "ris_ok_1")
-            end
+            K.manda(if Q.spari then "ris_ok_2" else "ris_ok_1")
             K.salva()
         end
     elseif Q.caduto then

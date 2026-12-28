@@ -5,29 +5,24 @@
 -- Se un oggetto non arriva la scena va avanti lo stesso: senza cassa non c'e' niente da prendere, e il dialogo e' quello di chi non la prende.
 -- K = log, T, Cassone (cerca, togli); base = le letture di assalto_incontro.luau
 local M: any = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 local K: any, base: any, Prompt: any = nil, nil, nil
 
 -- metri e gradi.
 --   muso: in mezzo al davanti dell'auto. "avanti" si conta dalla punta del muso, letta dalle misure del modello: STIMATO, da vedere in gioco
---   parafango: anteriore destro. La posa e' quella provata in gioco il 23 e 24/12, la cassa e' stimata; "avanti" si conta dal centro
 --   lato = a destra dell'auto. La cassa e' alla destra di Hargrove, fuori dall'auto e dalle sue gambe: DA VEDERE in gioco
 --   bottiglia: quella di Hargrove, contata dal centro della cassa, verso di lui; quella di Jason e' dalla parte opposta
 --   su, per cassa e bottiglia: quanto sopra il terreno; 0 = appoggiata
 local POSTI = {
     muso = { posa = { muso = true, avanti = 0.08, lato = 0, su = 0.35, gira = 0 }, cassa = { muso = true, avanti = 0.2, lato = 0.65, su = 0, gira = 0 },
         bottiglia = { avanti = 0, lato = -0.23, su = 0, gira = 0 } },
-    parafango = { posa = { avanti = 1.48, lato = 1.05, su = 0.35, gira = -126.5 }, cassa = { avanti = 0.55, lato = 1.35, su = 0, gira = 90 },
-        bottiglia = { avanti = 0.22, lato = -0.07, su = 0, gira = 0 } },
 } :: { [string]: any }
-M.DOVE = "muso"
 M.MUSO = 2.65 -- metri dal centro alla punta, se le misure del modello non si leggono: stimati
 M.VALORI = {
     posa = POSTI.muso.posa,
     cassa = POSTI.muso.cassa,
     bottiglia = POSTI.muso.bottiglia,
 }
-M.ASSI = { "avanti", "lato", "su", "gira" }
 -- i nomi sono in objects.txt di Kerosene; il numero e' MurmurHash3 del nome, come dice quel file (con la busta torna)
 local CASSA = "0x669133015EE23D27" -- vise-validate: model-hash (prop_am_beer_piswasser_pack_01a)
 local BOTTIGLIA = "0xA4313971413B29CE" -- vise-validate: model-hash (prop_am_beer_piswasser_bottle_01a_open)
@@ -42,7 +37,7 @@ local libere: { [string]: any } = {} -- da togliere, ma Jason potrebbe averle pr
 local USO = 60 -- secondi: quanto si aspetta che Jason ne lasci una; poi passa al gioco
 local tardi: { any } = {} -- chiesti e mai arrivati: se arrivano dopo si tolgono
 local prompt: number? = nil
-local preso, ritmo, giro_t = false, 0, 0
+local ritmo, giro_t = 0, 0
 local specchio = 1 -- -1 = la cassa alla sinistra di Hargrove (M.ingombro)
 
 local function scrivi(t: string)
@@ -92,13 +87,6 @@ function M.appoggio_vero(auto: string): any
     misura(auto)
     local q, a = dove(auto)
     return if q then punto(q, a, M.VALORI.posa) else nil
-end
--- al contrario: dove va l'auto perche' Hargrove stia in quel punto, girato cosi'
-function M.auto_per(H: any, z: number): any
-    local dir = H.dir - math.rad(M.VALORI.posa.gira)
-    local x, y = mondo({ x = 0, y = 0, z = 0 }, { x = 0, y = 0, z = dir }, M.VALORI.posa.lato,
-        M.VALORI.posa.avanti + (if M.VALORI.posa.muso then M.MUSO else 0), 0)
-    return { x = H.x - x, y = H.y - y, z = z, dir = dir }
 end
 
 ---------------------------------------------------------------- oggetti
@@ -652,40 +640,6 @@ end
 
 ---------------------------------------------------------------- prove da F4
 
--- spostarle no, cadrebbero: se ne fanno di nuove. Con la cassa si spostano anche le bottiglie a terra
-local function rifai(chi: string)
-    if not C or C.mossa then
-        return
-    end
-    via_prompt()
-    for nome, o in table.clone(C.cose) do
-        if chi == "cassa" or nome ~= "cassa" then
-            togli(o)
-            C.cose[nome] = nuovo(nome, o.modello)
-        end
-    end
-end
--- dal muso al parafango e ritorno
-function M.scambia()
-    M.DOVE = if M.DOVE == "muso" then "parafango" else "muso"
-    M.VALORI.posa, M.VALORI.cassa, M.VALORI.bottiglia = POSTI[M.DOVE].posa, POSTI[M.DOVE].cassa, POSTI[M.DOVE].bottiglia
-    rifai("cassa")
-    M.scrivi_valori()
-end
--- chi = "posa", "cassa"; verso = 1 o -1. 2 cm, 5 gradi. La posa la rimette assalto_incontro
-function M.cambia(chi: string, asse: string, verso: number)
-    local v = M.VALORI[chi]
-    v[asse] = math.round((v[asse] + verso * (if asse == "gira" then 5 else 0.02)) * 1000) / 1000
-    if chi ~= "posa" then
-        rifai(chi)
-    end
-    M.scrivi_valori()
-end
-function M.scrivi_valori()
-    local P, B, H = M.VALORI.posa, M.VALORI.cassa, M.VALORI.bottiglia
-    scrivi(string.format("valori: %s, posa avanti %.2f lato %.2f su %.2f gira %.1f; cassa avanti %.2f lato %.2f su %.2f gira %.1f; bottiglia avanti %.2f lato %.2f su %.2f gira %.1f",
-        M.DOVE, P.avanti, P.lato, P.su, P.gira, B.avanti, B.lato, B.su, B.gira, H.avanti, H.lato, H.su, H.gira))
-end
 function M.inizia(k: any, b: any, prompt_: any)
     K, base, Prompt = k, b, prompt_
 end

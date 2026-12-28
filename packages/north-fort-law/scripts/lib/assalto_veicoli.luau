@@ -4,7 +4,7 @@
 -- A car or a person asked for and never seen is remembered without a time limit: nobody asks for a second one until it turns up,
 -- or until the player has stood next to an empty place.
 local M: any = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
 local VUOTO = string.rep("\0", 16)
 M.VICINO = 50 -- metri da Jason: fin qui l'elenco dei vicini arriva di sicuro

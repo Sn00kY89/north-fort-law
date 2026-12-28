@@ -7,7 +7,7 @@
 -- NON SI RICONOSCONO: chi si arrende, chi e' tenuto in una presa o ammanettato, chi e' a terra con piu' di 20 di vita senza che il gioco lo
 -- dica in caduta. Per quelli l'assalto resta aperto. DA VEDERE IN GIOCO: la vita dopo pugni, presa alle spalle e coltello (righe "gang").
 local M = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
 local RITMO = 1.5 -- secondi tra due letture della stessa persona
 local PRIMA = 1 -- secondi da quando la si vede: prima potrebbe non essere ancora caricata

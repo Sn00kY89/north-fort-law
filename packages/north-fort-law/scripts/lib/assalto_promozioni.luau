@@ -370,7 +370,7 @@ function M.passo(p: string, dt: number)
             scrivi(string.format("terreno letto %s, voluto %.2f", if ok and c_e == true then string.format("%.2f", buffer.readf32(suolo, 0)) else "no", H.z - 1))
         end
         Incontro.crea_scena(p, false, senza, { hargrove = H, stanier = V, alto = q.alto, resta = q.resta, cofano = cofano, accanto = q.accanto, davanti = q.davanti, battute = M.righe(g) })
-    end, q.alto, false, if S.in_ora then SEMPRE else q.ore)
+    end, q.alto, if S.in_ora then SEMPRE else q.ore)
 end
 
 -- missione, Lucia, script tolto, partita cambiata: la scena l'ha gia' tolta assalto_intro

@@ -5,17 +5,18 @@
 -- D.intro = { fase, rif, msg, reg0, guidata, vet, rip, ora }: rip = minuti di gioco gia' riposati, ora = l'ultima letta (vedi adesso);
 -- rif e guidata (la Montagne) valgono 1 o niente, reg0 non si usa piu', msg = messaggi di Hargrove gia' mandati
 local GameUI = require("game_ui")
-local Incontro: any = require("assalto_incontro")
+local Icone = require("@/assalto_icone")
+local Incontro: any = require("@/assalto_incontro")
 local base = Incontro.base
 local call, chiedi, numero, esiste = base.call, base.chiedi, base.numero, base.esiste
 local pos, dist, lontano_da = base.pos, base.dist, base.lontano_da
 
 local M: any = {}
 local K: any = nil
-local Veicoli = require("assalto_veicoli")
+local Veicoli = require("@/assalto_veicoli")
 local X: any = {} -- M.attrezzi: quello che usa assalto_prova. X.altro = lui, se c'e'
 M.attrezzi = X
-local okQ, Quiete = pcall(require, "assalto_quiete") -- senza, Hargrove arriva anche in mezzo a una rissa
+local okQ, Quiete = pcall(require, "@/assalto_quiete") -- senza, Hargrove arriva anche in mezzo a una rissa
 X.quiete = if okQ and type(Quiete) == "table" then Quiete else nil
 Incontro.quiete = X.quiete
 
@@ -47,7 +48,7 @@ local function stile(): number
     local mappa = (GameUI :: any).map
     if not icona and icona_prove < 6 and type(mappa) == "table" and mappa.sprite and mappa.style then
         icona_prove += 1
-        local ok, disegno, perche = pcall(mappa.sprite, ICONA, { image = "assalto/hargrove.png", frame = "none" })
+        local ok, disegno, perche = pcall(mappa.sprite, ICONA, Icone("hargrove"))
         if ok and disegno then
             local s
             ok, s, perche = pcall(mappa.style, ICONA, { parent = vise.joaat("BLIP_STYLE_SAFEHOUSE"), sprite = disegno, size = 1.25 })
@@ -359,13 +360,13 @@ local function terreno_li(q: any, atteso: number): boolean
     return ok and c_e == true and math.abs(buffer.readf32(suolo, 0) - atteso) <= 1.5
 end
 -- Jason e' vicino ai due punti ed e' notte: crea(senza) la scena, mai davanti ai suoi occhi. Vale anche per gli incontri di promozione (V = nil: senza auto).
--- prova = a qualunque ora. ore = { dalle, alle, avviso = testo fuori orario } di quel posto, se non sono le solite
+-- ore = { dalle, alle, avviso = testo fuori orario } di quel posto, se non sono le solite
 local ORE = { 21, 5 }
 local function e_ora(ora: number, ore: any?): boolean
     local da, a = (ore or ORE)[1], (ore or ORE)[2]
     return if da > a then ora >= da or ora < a else ora >= da and ora < a
 end
-local function avvicina(p: string, dt: number, H: any, V: any, crea: (boolean) -> (), alto: boolean?, prova: boolean?, ore: any?)
+local function avvicina(p: string, dt: number, H: any, V: any, crea: (boolean) -> (), alto: boolean?, ore: any?)
     local da = lontano_da(p, H.x, H.y)
     local entro, fuori = if alto then LONTANO else Incontro.DA, Incontro.fuori(alto)
     if da > LONTANO + 30 then
@@ -387,16 +388,16 @@ local function avvicina(p: string, dt: number, H: any, V: any, crea: (boolean) -
             X.quiete.aspetta(p, dt, H, da, true, alto)
         end
         return
-    elseif R.pausa > 0 and not prova then
+    elseif R.pausa > 0 then
         if X.quiete then
             X.quiete.passanti(p, H, dt, da)
         end
         return
     end
     local ora = numero("CLOCK::GET_CLOCK_HOURS", "->i32") -- si legge e basta; se non si legge non si crea
-    if not ora and not prova then
+    if not ora then
         return
-    elseif not prova and not e_ora(ora :: number, ore) then
+    elseif not e_ora(ora :: number, ore) then
         if not R.giorno and math.min(da, auto) <= LONTANO then
             R.giorno = true
             K.obiettivo(if ore then ore.avviso else "ob_giorno")
@@ -440,7 +441,7 @@ local function avvicina(p: string, dt: number, H: any, V: any, crea: (boolean) -
             return
         elseif da < 20 or in_vista(p, H) then
             R.occhi = (R.occhi or 0) + dt
-            if R.occhi >= 60 and not prova then
+            if R.occhi >= 60 then
                 R.aiuto = R.aiuto or "f4_avanti"
             end
             return
@@ -731,8 +732,7 @@ end
 local function giro(dt: number)
     local I = K.D.intro
     local f = if I and not (I.fase == "attivo" and I.vet == 1) then FASI[I.fase] else nil -- attivo = gli incarichi; chi usava gia' la mod no
-    local prova = false
-    if not f and not prova and not regalo_aspetta(I) and Incontro.riposo() and not R.segno then
+    if not f and not regalo_aspetta(I) and Incontro.riposo() and not R.segno then
         return
     end
     local p = base.me()
@@ -747,10 +747,10 @@ local function giro(dt: number)
             X.incarichi.guarda(p)
         end
         R.si = permesso(p, d)
-        if not prova and not f then
+        if not f then
             via_segno()
         end
-        if f and R.si and p and not prova then
+        if f and R.si and p then
             if I.fase == "contatto" or I.fase == "incontro" then -- la polizia conta solo per l'incontro
                 Incontro.stelle = (numero("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", p) or 0) > 0
             end
@@ -761,7 +761,7 @@ local function giro(dt: number)
             end
             f(I, p, d)
         end
-        if R.si and p and not prova and regalo_aspetta(I) and not (X.promozioni and X.promozioni.aperta()) then
+        if R.si and p and regalo_aspetta(I) and not (X.promozioni and X.promozioni.aperta()) then
             regalo(I, p, d)
         end
     end

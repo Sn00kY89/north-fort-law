@@ -1,19 +1,18 @@
 --!strict
 -- Quello che sta fermo nell'officina della Paradise Taxi: il cassettone dove si deposita la refurtiva e la cassaforte con la paga (posizioni e
 -- modelli scelti dall'utente in gioco, 28/12). Si mettono quando Jason si avvicina, uno alla volta, e si tolgono quando se ne va o lo script si
--- scarica. Come il cassettone della roulotte: VISE::_CREATE_OBJECT non da' il riferimento, quindi si cerca per modello prima e dopo averlo chiesto.
+-- scarica. VISE::_CREATE_OBJECT non da' il riferimento, quindi si cerca per modello prima e dopo averlo chiesto.
 -- Tasti e soldi non sono qui: assalto.luau (deposito), assalto_busta.luau (paga). Se un oggetto non arriva, il tasto c'e' lo stesso.
 -- K = log, Cassone (cerca, togli, sistema), esiste, casa() (si consegna in officina), spostato() (lo spogliatoio ha cambiato posto), D, salva
 local M: any = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 local K: any = nil
 
 M.CASSETTONE = { nome = "cassettone", modello = "0x00ABBC79801C9987", x = -2371.70, y = 481.50, z = 2.35, yaw = -152 } -- vise-validate: model-hash
 M.CASSAFORTE = { nome = "cassaforte", modello = "0x2801CE58677FBCA4", x = -2380.10, y = 485.50, z = 2.35, yaw = 118 } -- vise-validate: model-hash (prop_am_rob_safe_reinforced_medium_01a)
 local MOBILI = { M.CASSETTONE, M.CASSAFORTE }
--- la base e' una sola per tutti, qui (deciso dall'utente, 28/12): prima lo spogliatoio e il cassettone si mettevano dove si voleva, da F4
+-- la base e' una sola per tutti, qui (deciso dall'utente, 28/12)
 M.SPOGLIATOIO = { x = -2369.183, y = 485.453, z = 3.374 }
-M.trasloco = nil -- vero: ce l'aveva da un'altra parte, e va detto
 local CENTRO = { x = -2375, y = 484 }
 local VICINO, LONTANO, ASPETTA, PROVE = 60, 90, 60, 3 -- metri; metri; secondi per un oggetto chiesto; richieste a testa
 
@@ -91,24 +90,17 @@ local function uno(q: any, px: number, py: number)
     end
 end
 
--- le partite con la base messa altrove passano a quella fissa. Prima dell'officina (nell'introduzione) chi non ne ha una resta senza
+-- lo spogliatoio c'e' da quando l'officina e' casa
 local function base_fissa()
     local D, B = K.D, M.SPOGLIATOIO
     local S = D.spogliatoio
-    if not D.cassettone and not D.consegna and (if S then lontano(S.x, S.y, B.x, B.y) < 0.5 else not K.casa()) then
+    if if S then lontano(S.x, S.y, B.x, B.y) < 0.5 else not K.casa() then
         return
     end
-    local V = S or D.cassettone
-    if V and lontano(V.x, V.y, CENTRO.x, CENTRO.y) > 60 and K.casa() then
-        M.trasloco = true
-    end
-    D.cassettone, D.consegna = nil, nil
-    if S or K.casa() then
-        D.spogliatoio = { x = B.x, y = B.y, z = B.z }
-    end
+    D.spogliatoio = { x = B.x, y = B.y, z = B.z }
     K.salva()
     K.spostato()
-    K.log("arredo: base alla Paradise Taxi" .. (if V then ", prima era a " .. math.floor(V.x) .. ", " .. math.floor(V.y) else ""))
+    K.log("arredo: base alla Paradise Taxi")
 end
 
 function M.passo(px: number, py: number, dt: number)

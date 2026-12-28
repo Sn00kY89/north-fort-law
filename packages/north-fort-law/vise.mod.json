@@ -1,0 +1,7 @@
+{
+  "schema": "vise.mod.v1",
+  "id": "north-fort-law",
+  "name": "CODENAME: NORTH FORT LAW",
+  "version": "0.6.0",
+  "entry": "scripts/main.luau"
+}

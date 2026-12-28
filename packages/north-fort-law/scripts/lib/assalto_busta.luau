@@ -1,4 +1,4 @@
--- La paga in contanti: nella cassaforte dell'officina (l'oggetto e' di assalto_arredo.luau; fino al 28/12 era una busta sul banco). Solo Jason.
+-- La paga in contanti: nella cassaforte dell'officina (l'oggetto e' di assalto_arredo.luau). Solo Jason.
 -- A mezzanotte D.da_pagare diventa D.busta, la parte che si puo' prendere (da_pagare resta il totale dovuto, busta compresa) e
 -- D.busta_da = 1: Hargrove deve ancora dirlo. Prima il messaggio, poi il tasto. Quello che non sta in tasca resta li'.
 -- K = log, D, T, soldi, salva, avviso(testo), Prompt, jason(p), esiste, morto, manda, in_coda(inizio),

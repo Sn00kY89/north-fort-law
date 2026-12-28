@@ -2,11 +2,11 @@
 -- Le voci registrate degli incontri con Hargrove: un file per battuta, scripts/assalto/voci/<id>.wav, dal punto del mondo in cui sta chi parla.
 -- Una sola alla volta. Il sottotitolo e il passo del dialogo li tiene assalto_incontro.luau: qui si fa solo sentire la voce e si dice se suona.
 -- Se manca qualcosa (file, audio di VISE, posizione, voci spente in F4) M.parti torna false e il dialogo va avanti coi sottotitoli.
-local Nativi = require("assalto_nativi")
+local Nativi = require("@/assalto_nativi")
 
 local M = {}
 
-local CARTELLA = "assalto/voci/" -- dentro scripts/
+local CARTELLA = "@/assets/voices/"
 local COME = { volume = 1, near = 3, far = 25 } -- provati in gioco il 26/12
 local TETTO = 15 -- secondi: la battuta piu' lunga dura 8,9
 local SUBITO = 0.3 -- finita prima di cosi' (la piu' corta dura 0,7) = non si e' sentita

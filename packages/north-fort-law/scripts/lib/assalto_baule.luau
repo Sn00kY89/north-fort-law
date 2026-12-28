@@ -13,10 +13,10 @@
 --   nil = partita di prima, non si sa: vale quello che si legge nel taxi al suo posto, se e' tutta refurtiva
 -- K = log, D, T, soldi, avviso(testo), valori, tetto, pct(), op(), segna() (salva operazione e dati), inventario(p), quantita(inv, item),
 -- mano(p) (il borsone in mano, o nil), ritiro() (la consegna a mano sta togliendo pezzi), chi(p), jason(p), morto(p), pos, esiste,
--- vale() (si consegna nel taxi), pagati(cosa, ripresi) (la roba lasciata indietro scende con la paga), manda, aspetta(secondi), calma() (dieci secondi da un caricamento o da un salto), prova() (prima consegna dell'introduzione), base (letture di assalto_incontro, o nil)
+-- pagati(cosa, ripresi) (la roba lasciata indietro scende con la paga), manda, aspetta(secondi), calma() (dieci secondi da un caricamento o da un salto), prova() (prima consegna dell'introduzione), base (letture di assalto_incontro, o nil)
 local M: any = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
-local Veicoli = require("assalto_veicoli")
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Veicoli = require("@/assalto_veicoli")
 local K: any = nil
 
 M.PUNTO = { x = -2372.6, y = 483.4, z = 3.0 } -- dietro il baule: calcolato, da vedere in gioco
@@ -184,7 +184,7 @@ local function entra(cosa: { [number]: number }, chi: string?): boolean
     if next(cosa) == nil then
         return false
     end
-    if not (S.al_posto and K.vale()) then
+    if not S.al_posto then
         sparge(cosa)
         scrivi("non conta, il taxi e' altrove: " .. elenco(cosa))
         return false
@@ -1128,7 +1128,7 @@ local function guarda(p: string, px: number, py: number, dt: number)
     if S.resta >= 4 then
         S.resta = 0
         local o = pronta()
-        if o and K.vale() and M.carico() and not o.consegnato and not o.detto_baule then
+        if o and M.carico() and not o.consegnato and not o.detto_baule then
             o.detto_baule = true
             K.avviso(K.T("baule_taxi"))
         end

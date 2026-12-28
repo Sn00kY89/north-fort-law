@@ -12,9 +12,9 @@
 -- e'. Con l'8 vale solo la roba contata e pagata da noi. Non e' escluso di sicuro solo un taxi suo consegnato li' senza che l'abbia mai guidato. Nessuna lettura provata dice se un'auto e' registrata a nome suo. Se resta, una riga nel log dice perche', col tipo letto.
 -- Il baule si legge (visto in gioco il 25/12): dentro c'e' anche l'armadietto delle armi, che e' solo un contenitore. Se il taxi resta per
 -- quello che c'e' dentro, il log scrive tutto l'albero. DA VEDERE IN GIOCO: se quel taxi se ne va, se il gioco ne rimette uno.
-local Veicoli = require("assalto_veicoli")
+local Veicoli = require("@/assalto_veicoli")
 local M = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
 local INVENTARIO = "0xE4281958371DFEEC" -- inventario di un veicolo (-1 = vuoto)
 local DA, A = 60, 150 -- metri tra Jason e il taxi

@@ -7,7 +7,7 @@
 --   - whoever is fighting you is stopped at once.
 -- Everything is put back when the protection ends.
 local M = {}
-local Nativi = require("assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
+local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
 local VICINO = 45 -- metri: gli agenti a piedi entro questa distanza non reagiscono da soli
 local LASCIA = 60 -- metri: oltre questa distanza un agente torna a reagire da solo
