@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.6.0
+
+First public version.
+
+- **Story:** Lieutenant Hargrove contacts Jason, meets him at night and puts him to the test. Later meetings take place at every promotion, each time somewhere else. Voiced in English, with subtitles.
+- **One raid at a time:** Hargrove orders the hideouts one by one, 42 in all. The whole list opens at the highest rank.
+- **Paradise Taxi app** on the phone: a dull taxi firm outside, orders, chat, rank and pay inside.
+- **Base at the Paradise Taxi workshop:** locker room, chest for the contraband, safe with the pay. The cab and the people inside are cleared away.
+- **The squad:** two men who follow Jason, open fire only once the raid has started and leave when told.
+- **Pay:** contraband is really taken from the bag and paid by value, from 20% as a Recruit to 60% as a Commander.
+- **Six languages:** English, Italian, Spanish, French, German and Brazilian Portuguese.
