@@ -95,14 +95,15 @@ local COVI = {
 -- Quello che sta nei borsoni (elenco di GarageDevBuild, TRUNK_COMMODITIES) e il resto di "Contraband & Cash".
 -- Pagati cosi' nel gioco: banconote segnate T5 180, cocaina 1200, Purple Drank 150, gioielli preziosi 210. Da GarageDevBuild,
 -- non confermati: cristalli 830, gioielli 90. Gli altri sono stime.
+-- prezzi visti in gioco: pillole 1.050, ecstasy 1.300 (6 = 7.800, foto dell'utente, 28/12), erba 600 (2 = 1.200, foto, 28/12), anabolizzanti 900 e gioielli 90 (foto, 28/12), gioielli preziosi 210, purple drank 150; gli altri sono stime
 local REFURTIVA = {
-    [0x1447376B] = 150, [0xAFE9DBAA] = 60, [0xB86E6A13] = 200, [0x0C464432] = 5000, [0x1E04E7AF] = 5000,
+    [0x1447376B] = 150, [0xAFE9DBAA] = 60, [0xB86E6A13] = 900, [0x0C464432] = 5000, [0x1E04E7AF] = 5000,
     [0xB09043FB] = 120, [0xCD1039BD] = 100, [0x700874C8] = 2500, [0x661B9048] = 2000, [0xE60D02F5] = 1200,
-    [0x446B2FFD] = 830, [0xED5FEE9F] = 150, [0xB6FB86ED] = 3000, [0xC4068DE5] = 600, [0x0E75D177] = 120,
+    [0x446B2FFD] = 830, [0xED5FEE9F] = 1300, [0xB6FB86ED] = 3000, [0xC4068DE5] = 600, [0x0E75D177] = 120,
     [0x20B875FC] = 90, [0x38AA25DF] = 60, [0x4D394EFD] = 150, [0xFAEF2A6A] = 180, [0xF7E34C21] = 150,
     [0x8F9D8CFA] = 1050, -- sacchi di pillole: 6 valgono $6.300 nel gioco (foto dell'utente, 2026-12-27; prima una stima, 100)
     [0x2344AD8C] = 150, [0xF60E30DB] = 500, [0x849EFA14] = 120, [0xD298FD10] = 1000,
-    [0xBEFB879F] = 250,
+    [0xBEFB879F] = 600, -- erba: 2 valgono $1.200 nel gioco (foto dell'utente, 2026-12-28; prima una stima, 250)
     [0xF0C21B48] = 210, -- gioielli preziosi: 12 valgono $2.520 nel gioco (visto il 2026-12-23)
     [0x961EDE90] = 90, [0xC7E59BAC] = 90, [0xB705AF17] = 210, [0x8F07F1C7] = 30, -- altri gioielli, gemme, imitazioni
 }
@@ -976,18 +977,18 @@ end
 -- si paga solo la refurtiva di un'operazione riuscita (covo ripulito), raccolta dopo l'inizio dell'operazione.
 -- L'operazione resta aperta: puoi tornare con altri borsoni finche' non la concludi tu (app, menu o nuova operazione).
 local partita_passo: () -> () -- definita sotto
--- la base e' una sola, la Paradise Taxi (deciso dall'utente, 28/12): spogliatoio, cassettone e cassaforte sono nell'officina
+-- la base e' una sola, la Paradise Taxi (deciso dall'utente, 28/12): spogliatoio, Impaler e cassaforte sono nell'officina
 local function dove(chiave: string): string -- i testi che dicono dove portare la refurtiva
     return T(chiave, T("dove_taxi"))
 end
-local function deposita(p: string)
+local function deposita(p: string, senza_gesto: boolean?)
     partita_passo()
     local op = op or D.cred -- la roba rimasta indietro di un'operazione gia' chiusa si paga ancora
     if not (op and (op.fase == "pulito" or op.fase == "rientro")) then
         avviso_consegna(T("solo_operazioni"))
         return
     end
-    if ritiro then
+    if ritiro or Cassone.rottame.occupato() then
         avviso_consegna(T("consegna_in_corso"))
         return
     end
@@ -1012,6 +1013,9 @@ local function deposita(p: string)
         avviso_consegna(T("niente_refurtiva"))
         return
     end
+    if not senza_gesto and Cassone.rottame.avvia(p) then -- Jason mette il borsone nel baule: si paga quando e' dentro (Cassone.consegna)
+        return
+    end
     local lista = {}
     for item, q in nuove do
         table.insert(lista, { item = item, n = q })
@@ -1022,16 +1026,62 @@ local function deposita(p: string)
     local prima = not op.consegnato
     local testo = registra(op, tot)
     ritiro = { p = p, chi = op.chi, lista = lista, tolti = 0, falliti = 0, attesa = 0, rifiuti = 0, cieco = 0 }
-    local poi = T(if mano then "ora_scambia" else "altro_borsone")
+    Cassone.dillo(testo)
+    if prima then
+        Baule.fatto(p)
+    end
+end
+function Cassone.dillo(testo: string)
+    local poi = T("altro_borsone") -- mai "hai un borsone in mano": con uno solo, a tracolla, il gioco puo' dire che lo tiene in mano (28/12)
     if #testo + #poi > 255 then -- il gioco scarta in silenzio un avviso piu' lungo: due
         avviso_consegna(testo)
         avviso_consegna((string.gsub(poi, "^ +", "")))
     else
         avviso_consegna(testo .. poi)
     end
-    if prima then
-        Baule.fatto(p)
+end
+-- quanti pezzi di ogni refurtiva ha addosso; nil se non si legge tutto
+function Cassone.leggi(p: string): { [number]: number }?
+    local inv, l = inventario(p), {}
+    if not inv then
+        return nil
     end
+    for item in REFURTIVA do
+        local q = quantita(inv, item)
+        if q == nil then
+            return nil
+        end
+        l[item] = q
+    end
+    return l
+end
+-- Il borsone e' entrato nel baule: vale quello che manca a Jason, tolta la roba gia' sua o gia' pagata. Torna se si e' pagato qualcosa
+function Cassone.consegna(p: string, prima: { [number]: number }, dopo: { [number]: number }): boolean
+    local o = op or D.cred
+    if not (o and (o.fase == "pulito" or o.fase == "rientro")) then
+        return false
+    end
+    local tot, nuove = 0, {}
+    for item, val in REFURTIVA do
+        local k = tostring(item)
+        local gia = D.pagato[k] or 0
+        local n = math.max(0, prima[item] - gia) - math.max(0, dopo[item] - gia)
+        if n > 0 then
+            nuove[item] = n
+            tot += n * val
+            log(string.format("consegnato oggetto %08X x%d, nel baule", item, n))
+        end
+        if D.pagato[k] then -- la roba sua che era nel borsone se n'e' andata con quello
+            D.pagato[k] = math.min(gia, dopo[item])
+        end
+    end
+    if tot == 0 then
+        return false
+    end
+    introduzione.pagati(nuove, false)
+    Cassone.prima = Cassone.prima or not o.consegnato
+    Cassone.dillo(registra(o, tot))
+    return true
 end
 
 -- i contanti che ha in tasca chi stai usando; nil se il gioco non risponde
@@ -1053,6 +1103,13 @@ local function dai_contanti(n: number): (number, boolean)
     local ok, dopo = call("VISE::_ADD_CASH", "u32,i64->i64", WALLET, entra)
     local saldo: number? = if ok and type(dopo) == "number" and dopo >= 0 then dopo else tasca() -- risposta persa: si rilegge
     return math.clamp((saldo or prima) - prima, 0, entra), false
+end
+
+-- la scritta sul baule, col valore di quello che ha addosso
+function Cassone.scritta(p: string): string
+    local o = op or D.cred
+    local tot = if o and (o.fase == "pulito" or o.fase == "rientro") then refurtiva_nuova(p) else nil
+    return T("pr_deposita") .. (if tot and tot > 0 then " (+" .. soldi(tot) .. ")" else "")
 end
 
 local ultimo_giorno: number? = nil
@@ -1255,16 +1312,44 @@ local function dentro(covo: any, modello: any, x: number, y: number): boolean
     return dist(x, y, covo.x, covo.y) <= r
 end
 -- i criminali in piedi entro 120 m dal covo (chi e' fuori combattimento vale come caduto): per la polizia e i rinforzi
+-- Il nome dei modelli dei PTT Youngin non si sa (28/12, Southside 3): solo ai loro covi, finche' non si e' visto nessuno
+-- dell'elenco, vale come gang anche chi entro 120 m dal centro spara o combatte contro Jason (sparano da dentro verso la strada), e resta tale, e chi
+-- Jason ha ucciso entro 60 m (corpi). Non gli agenti, i poliziotti e gli animali
+local function estraneo(h: string): boolean
+    local _, umano = call("PED::IS_PED_HUMAN", "h->b", h)
+    local okc, agente = call("PED::_IS_PED_A_COP", "h->b", h)
+    return umano == true and okc and agente ~= true and not Rinforzi.nostro(h)
+end
+local function segna_estraneo(h: string, perche: string)
+    op.strani = op.strani or {}
+    op.strani[h] = true
+    local _, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+    log("al covo " .. perche .. " uno che non e' in elenco: " .. tostring(m))
+end
 local function criminali(p: string, covo: any): { string }
     local hs = gang_hash()
-    local l = {}
+    local l, altri = {}, {}
+    local mia = op ~= nil and op.covo == covo and (op.fase == "pronti" or op.fase == "assalto")
+    local cerca_altri = mia and covo.gang == "PTT Youngin" and not op.nota
     for _, h in vicini(p) do
         local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-        if ok and hs[chiave(m)] and not Fuori.battuto(h) then
+        local nota = ok and (hs[chiave(m)] ~= nil or mia and op.strani ~= nil and op.strani[h] == true)
+        if nota and not Fuori.battuto(h) or ok and not nota and cerca_altri then
             local x, y = pos(h)
             if x and dist(x, y :: number, covo.x, covo.y) < 120 then
-                table.insert(l, h)
+                table.insert(if nota then l else altri, h)
+                if mia and nota and hs[chiave(m)] then
+                    op.nota = true
+                end
             end
+        end
+    end
+    for _, h in if cerca_altri and not op.nota then altri else {} do
+        local _, contro = call("PED::IS_PED_IN_COMBAT", "h,h->b", h, p)
+        local _, spara = call("PED::IS_PED_SHOOTING", "h->b", h)
+        if (contro == true or spara == true) and not morto(h) and estraneo(h) then
+            segna_estraneo(h, "ti combatte")
+            table.insert(l, h)
         end
     end
     return l
@@ -1294,11 +1379,12 @@ local function chi_ce(p: string, covo: any)
             table.insert(righe, string.format("%s %.0fm%s", hs[chiave(m)] or tostring(m),
                 dist(x, y :: number, covo.x, covo.y), if morto(h) then " morto" else ""))
         end
-        if #righe >= 20 then
-            break
-        end
     end
-    log("intorno al covo: " .. (if #righe > 0 then table.concat(righe, ", ") else "nessuno"))
+    local jx, jy = pos(p)
+    log(string.format("intorno al covo: %d, Jason a %.0f m", #righe, if jx then dist(jx, jy :: number, covo.x, covo.y) else -1))
+    for i = 1, #righe, 6 do -- vise.log taglia le righe lunghe
+        log("intorno al covo: " .. table.concat(righe, ", ", i, math.min(i + 5, #righe)))
+    end
     -- il tipo del campo, dai modelli visti
     local conta: { [string]: number } = {}
     for _, h in vicini(p) do
@@ -1487,6 +1573,8 @@ local function lascia_operazione()
     Baule.scorda()
     Busta.scorda()
     Cassone.arredo.scorda()
+    Cassone.rottame.scorda()
+    Cassone.prima = nil
 end
 
 -- hai caricato un'altra partita: quello che stava succedendo non c'e' piu'
@@ -1586,7 +1674,13 @@ local function corpi(p: string, covo: any): number
     op.corpi = op.corpi or {}
     for _, h in vicini(p) do
         local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-        if ok and hs[chiave(m)] and Fuori.battuto(h) then
+        if ok and covo.gang == "PTT Youngin" and not op.nota and not hs[chiave(m)] and not (op.strani and op.strani[h]) and morto(h) then
+            local x, y = pos(h) -- steso da fuori, prima di poterlo vedere combattere
+            if x and dist(x, y :: number, covo.x, covo.y) < 60 and estraneo(h) and Fuori.ucciso(h, p) then
+                segna_estraneo(h, "hai steso")
+            end
+        end
+        if ok and (hs[chiave(m)] or op.strani and op.strani[h]) and Fuori.battuto(h) then
             local x, y = pos(h)
             if x and (dentro(covo, m, x, y :: number) or op.vivi and op.vivi[h] or op.tuoi and dist(x, y :: number, covo.x, covo.y) < RAGGIO) then
                 op.corpi[h] = true
@@ -1610,6 +1704,15 @@ local function covo_ripulito(p: string, c: any)
     segna(c, "ripulito")
     call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", p)
     avviso(T("t_operazioni"), dove("ripulito_ok"))
+end
+-- L'elenco del gioco da' solo chi e' vicino a Jason, al massimo 32: dal bordo della zona chi e' dentro il covo non si vede (28/12: Southside 3
+-- segnato vuoto da 85 m, con la gang li'). Vuoto si puo' dire solo da qui dentro
+local function da_presso(p: string, d: number): boolean
+    return d < 25 or d < 45 and #vicini(p) < 30
+end
+-- visti solo sconosciuti che combattevano, o stesi da Jason: potevano essere passanti. Ripulito si dice dopo 20 s dentro il covo senza vederne altri
+local function incerto(): boolean
+    return op.strani ~= nil and not op.nota and (op.presso or 0) <= 20
 end
 local function covo_senza_nessuno(p: string, c: any, perche: string)
     chi_ce(p, c)
@@ -1692,12 +1795,13 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
             avviso(T("t_operazioni"), T("al_covo"))
         end
     elseif op.fase == "pronti" then
-        -- arrivato: c'e' la gang? 20 s di fila vicino al covo senza nessuno in piedi: e' finita. 60 se ne aveva visti e non ci sono caduti suoi.
+        -- arrivato: c'e' la gang? 20 s dentro il covo (da_presso) senza nessuno in piedi: e' finita. 60 se ne aveva visti e non ci sono caduti suoi.
         -- Con dei caduti: se il giocatore ha sparato li', o se li ha visti vivi l'operazione, l'ha ripulito lui; se erano gia' a terra, un altro
         if d < 90 and not morto(p) then
             op.cerca = (op.cerca or 0) + dt
             op.cerca_ritmo = (op.cerca_ritmo or 0) + dt
             if op.cerca_ritmo >= 1.5 then
+                op.presso = (op.presso or 0) + (if da_presso(p, d) then op.cerca_ritmo else 0)
                 op.cerca_ritmo = 0
                 local vivi, altri = difensori(p, c)
                 op.passanti, op.intorno = op.passanti or {}, op.intorno or {}
@@ -1714,7 +1818,7 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
                 end
                 corpi(p, c)
                 if #vivi > 0 then
-                    op.cerca = 0
+                    op.cerca, op.presso = 0, 0
                     if not op.gang_vista then
                         op.gang_vista = true
                         log("gang presente al covo")
@@ -1731,14 +1835,21 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
                         op.detto_vivo = true
                         avviso(T("t_operazioni"), T("resta_vivo"))
                     end
-                elseif n > 0 and suoi then
+                elseif n > 0 and suoi and not incerto() then
                     chi_ce(p, c)
                     log(string.format("covo ripulito prima del primo sparo visto: %d a terra%s", n, if op.tuoi then ", il giocatore aveva sparato" else ", erano vivi al suo arrivo"))
                     covo_ripulito(p, c)
                     return
-                elseif not op.gang_vista or op.cerca > 60 then
-                    covo_senza_nessuno(p, c, if n > 0 then n .. " a terra, ma non sono suoi" else string.format("nessuno in piedi da %d s", if op.gang_vista then 60 else 20))
-                    return
+                else
+                    -- dei PTT Youngin non si riconosce nessuno finche' non combattono: piu' tempo per farsi avanti
+                    local quanto = if op.gang_vista or c.gang == "PTT Youngin" then 60 else 20
+                    if op.presso > quanto then
+                        covo_senza_nessuno(p, c, if n > 0 then n .. " a terra, ma non sono suoi" else string.format("nessuno in piedi da %d s", quanto))
+                        return
+                    elseif not op.detto_entra and not da_presso(p, d) then
+                        op.detto_entra = true
+                        avviso(T("t_operazioni"), T("non_vedo"))
+                    end
                 end
             end
         end
@@ -1772,7 +1883,7 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
         if chi then
             op.fase = "assalto"
             op.sparato = true
-            op.visti = 0
+            op.visti, op.presso = 0, 0
             if op.primo then -- era in piedi un attimo fa: si conta tra i caduti
                 op.nemici, op.visti = { [op.primo] = "vivo" }, 1
                 op.intorno = op.intorno or {}
@@ -1899,7 +2010,7 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
             -- tre caduti e nessuno dentro, ne' fuori a combattere, da 5 s: ripulito. 20 s se in tre sono caduti solo contando chi era li' intorno.
             -- Non se il giocatore era scappato
             op.libero = if tengono == 0 and (op.visti or 0) > 0 and (op.caduti_intorno or 0) >= 3 and d < 90 and not op.uscito then (op.libero or 0) + 1 else 0
-            if op.libero >= (if (op.caduti or 0) >= 3 then 4 else 14) and dubbi == 0 then
+            if op.libero >= (if (op.caduti or 0) >= 3 then 4 else 14) and dubbi == 0 and not incerto() then
                 covo_ripulito(p, c)
                 return
             end
@@ -1908,30 +2019,35 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
                     return
                 end
                 op.cieco = (op.cieco or 0) + 1
+                op.presso = (op.presso or 0) + (if da_presso(p, d) then 1.5 else 0)
                 local n = corpi(p, c) + (op.caduti_intorno or 0)
                 if n > 0 and dubbi > 0 then
                     return
-                elseif op.cieco >= 14 and n > 0 then -- caduti prima che si potessero contare, o solo fuori dal raggio
+                elseif op.cieco >= 14 and n > 0 and not incerto() then -- caduti prima che si potessero contare, o solo fuori dal raggio
                     log("covo ripulito: nessuno in piedi, caduti trovati a terra")
                     covo_ripulito(p, c)
                 elseif op.cieco == 10 and n == 0 then
                     chi_ce(p, c)
                     avviso(T("t_operazioni"), T("non_vedo"))
-                elseif op.cieco >= 37 then -- altri 40 s
+                elseif op.cieco >= 37 and op.presso > 20 then -- altri 40 s
                     covo_senza_nessuno(p, c, "si e' sparato, ma nessuno della gang da 55 s")
                 end
             elseif #nemici == 0 then
                 -- con degli spariti: 20 s vicino al covo senza vedere nessuno, come all'arrivo
                 op.vuoto = if op.spariti and d >= 90 then 0 else (op.vuoto or 0) + 1
-                if op.spariti and op.vuoto >= 14 and (op.caduti or 0) + (op.caduti_intorno or 0) == 0 then -- non ne e' caduto nessuno: se ne sono andati
-                    chi_ce(p, c)
-                    segna(c, "vuoto")
-                    termina(T("covo_vuoto"))
-                elseif dubbi == 0 and op.vuoto >= (if op.spariti then 14 elseif (op.caduti or 0) < 3 then 8 else 3) then -- meno di tre: 12 s, ne puo' arrivare un altro
+                op.presso = (op.presso or 0) + (if da_presso(p, d) then 1.5 else 0)
+                if op.spariti and op.vuoto >= 14 and (op.caduti or 0) + (op.caduti_intorno or 0) + (if c.gang == "PTT Youngin" then corpi(p, c) else 0) == 0 then -- non ne e' caduto nessuno: se ne sono andati
+                    if op.presso > 20 then
+                        covo_senza_nessuno(p, c, "se ne sono andati")
+                    elseif not op.detto_entra and not da_presso(p, d) then
+                        op.detto_entra = true
+                        avviso(T("t_operazioni"), T("non_vedo"))
+                    end
+                elseif dubbi == 0 and not incerto() and op.vuoto >= (if op.spariti then 14 elseif (op.caduti or 0) < 3 then 8 else 3) then -- meno di tre: 12 s, ne puo' arrivare un altro
                     covo_ripulito(p, c)
                 end
             else
-                op.vuoto, op.spariti = 0, nil
+                op.vuoto, op.spariti, op.presso = 0, nil, 0
             end
         end
     elseif op.fase == "pulito" then
@@ -1963,15 +2079,30 @@ Casa.inizia({ calmo = Cassone.calma, veicoli = function(): any return Cassone.ve
     end, taxi = function(): any -- l'officina e' casa da quando ci si consegna
         return if D.intro.fase == "attivo" or D.intro.fase == "consegna" then Baule.PUNTO else nil
     end })
--- il cassettone e la cassaforte dell'officina (lib\assalto_arredo.luau)
+-- la cassaforte e l'armadietto dell'officina (lib\assalto_arredo.luau)
 Cassone.arredo = require("@/assalto_arredo")
 Cassone.icone = require("@/assalto_icone")
+-- l'Impaler dove si consegna la refurtiva (lib\assalto_rottame.luau)
+Cassone.rottame = require("@/assalto_rottame")
 Cassone.arredo.inizia({ log = log, Cassone = Cassone, esiste = esiste, D = D, salva = salva, spostato = via_prompt, casa = function(): boolean
     return D.intro.fase == "attivo" or D.intro.fase == "consegna"
 end })
 -- "Chiama rinforzi" (lib\assalto_rinforzi.luau)
 Cassone.veicoli = require("@/assalto_veicoli")
 Cassone.veicoli.inizia({ log = log, annuncia = Cassone.annuncia })
+Cassone.rottame.inizia({ log = log, annuncia = Cassone.annuncia, esiste = esiste, morto = morto, mano = borsone_in_mano, Cassone = Cassone, leggi = Cassone.leggi, consegna = Cassone.consegna,
+    casa = function(): boolean
+        return D.intro.fase == "attivo" or D.intro.fase == "consegna"
+    end, finita = function(p: string) -- baule richiuso: adesso Jason puo' tirare fuori il telefono
+        if Cassone.prima then
+            Cassone.prima = nil
+            Baule.fatto(p)
+        end
+    end, senza = function(p: string)
+        deposita(p, true)
+    end, strana = function()
+        avviso_consegna(T("scambia_borsone"))
+    end })
 Cassone.veicoli.aggancia(require("npc_director"))
 Rinforzi.inizia({ T = T, log = log, vicini = vicini, annuncia = Cassone.annuncia, criminali = criminali, pos = pos, esiste = esiste, morto = morto,
     giu = Fuori.giu, a_terra = Fuori.a_terra, salva = salva, D = D, avviso = function(k: string)
@@ -2011,7 +2142,7 @@ do
             return op or D.cred
         end,
         ritiro = function(): boolean
-            return ritiro ~= nil
+            return ritiro ~= nil or Cassone.rottame.occupato()
         end,
         prova = function(): boolean
             return D.intro.fase == "consegna"
@@ -2101,13 +2232,22 @@ end
 
 -- app del telefono, "Paradise Taxi": vise.gameui.phone.app_add con un'icona, poi app_poll a telefono aperto.
 -- Se il nome cambia (oggi e' uguale nelle due lingue) si toglie e si rimette. C'e' solo in una partita sbloccata: Hargrove ha gia' scritto, oppure usavi gia' la mod (Messaggi.sbloccata).
-local tel = { icona = nil :: string?, t = 0, prove = 0, nome = "", id = nil :: number?, aperta = false, schermata = nil :: number?, riapri = nil :: number?, chiusa_t = -1, serve = false, vecchia = false, ripiego = false }
+local tel = { icona = nil :: string?, t = 0, prove = 0, nome = "", id = nil :: number?, aperta = false, schermata = nil :: number?, presto = nil :: number?, riapri = nil :: number?, chiusa_t = -1, serve = false, vecchia = false, ripiego = false }
 local ICONE = { { "@/assets/taxi_icona.png", "assalto_taxi_icona" }, { "@/assets/icon.png", "assalto_icon" } } -- la seconda se la prima e' rifiutata
 -- la pagina dell'app sul telefono (lib\assalto_tel.luau)
 local okTEL, TEL = pcall(require, "@/assalto_tel")
 if not okTEL then
     log("pagina del telefono non caricata: " .. tostring(TEL))
     TEL = nil
+end
+if TEL then -- l'app nuova, se c'e' phone-kit; senza, la disegna assalto_tel da solo
+    local okW, Web = pcall(require, "@/assalto_web")
+    if okW then
+        TEL.web = Web
+        Web.start(log)
+    end
+    local okN, Note = pcall(require, "@/assalto_note")
+    TEL.note = if okN then Note else nil
 end
 -- i tasti del telefono spenti mentre la nostra app e' aperta (PAD::DISABLE_CONTROL_ACTION sui comandi del telefono)
 local TASTI_TEL = { "INPUT_CELLPHONE_UP", "INPUT_CELLPHONE_DOWN", "INPUT_CELLPHONE_SELECT",
@@ -2146,6 +2286,35 @@ local function tasti_telefono_spenti(anche_b: boolean)
 end
 
 local tel_ctx: any = nil
+
+-- Nella prima pagina del telefono c'e' posto per due app delle mod, e lo prende chi arriva prima (28/12: HomesteadRent ci mandava in seconda).
+-- Appena il gioco risponde si prenota il posto, coi dati dell'ultima volta; se poi la partita e' senza app, la toglie icona_tel_passo
+local function prenota_tel()
+    if tel.id or (tel.presto or 0) >= 150 or not Messaggi.sbloccata() then
+        return
+    end
+    tel.presto = (tel.presto or 0) + 1
+    local g = (vise :: any).gameui
+    if type(g) ~= "table" or type(g.phone) ~= "table" then
+        return
+    end
+    local oko, aperto = pcall(g.phone.is_open)
+    if oko and aperto == true then -- col telefono in mano ci pensa icona_tel_passo, quando lo riponi
+        return
+    end
+    if tel.icona == nil then
+        local okK, key = pcall(g.picture_load, ICONE[1][1], ICONE[1][2])
+        tel.icona = if okK and type(key) == "string" then key else nil
+    end
+    if tel.icona == nil then
+        return
+    end
+    local okT, id = pcall(g.phone.app_add, "assalto_operazioni", T("app_label"), tel.icona)
+    if okT and type(id) == "number" then
+        tel.id, tel.nome, tel.t = id, T("app_label"), 0
+        log("app Operazioni sul telefono: " .. id .. ", posto preso al tentativo " .. tel.presto)
+    end
+end
 
 -- l'icona dell'app, col nome nella lingua di adesso; a telefono chiuso, un passo al secondo.
 -- Si toglie solo tel.id, il numero avuto da app_add: mai un altro
@@ -2219,6 +2388,9 @@ local function telefono_passo(dt: number)
     end
     local oko, aperto = pcall(g.phone.is_open)
     local chiuso = not (oko and aperto == true)
+    if TEL and TEL.web then
+        TEL.web.tick(orologio())
+    end
     if tel.id == nil then
         if chiuso then
             icona_tel_passo(g, dt)
@@ -2440,6 +2612,22 @@ tel_ctx = {
     end,
     nuovi = Messaggi.nuovi,
     letti = Messaggi.letti,
+    -- per l'app nuova
+    mappa = function(): any
+        local l = {}
+        for i, c in COVI do
+            l[i] = { x = math.floor(c.x), y = math.floor(c.y) }
+        end
+        return { x = math.floor(Baule.PUNTO.x), y = math.floor(Baule.PUNTO.y), punti = l }
+    end,
+    fascicolo = function(c: any): string?
+        local i = table.find(COVI, c)
+        return if i then T("web_fascicolo", i, #COVI) else nil
+    end,
+    nota = function(c: any): string? -- la frase di Hargrove su quel covo, se c'e'
+        local note = if TEL and TEL.note then TEL.note[D.lingua] else nil
+        return if note then note[c.nome] else nil
+    end,
 }
 
 local bridge = MenuBridge.new()
@@ -2720,7 +2908,7 @@ do
                     chi_ce(p, c)
                 end
             end,
-            punti_base = function() -- chi non ha mai messo la base: quella della Paradise Taxi. Si consegna nel taxi, qualunque cassettone ci fosse
+            punti_base = function() -- chi non ha mai messo la base: quella della Paradise Taxi. Si consegna li', qualunque punto ci fosse prima
                 local q = Prova.SPOGLIATOIO
                 if not D.spogliatoio then
                     D.spogliatoio = { x = q.x, y = q.y, z = q.z }
@@ -3097,12 +3285,20 @@ local function prompt_passo(p: string, px: number, py: number, dt: number)
         pcall(Prompt.remove, pr_spog)
         pr_spog = nil
     end
-    -- il cassettone dell'officina
+    -- il baule dell'Impaler, nell'officina
     local C = Baule.DEPOSITO
-    if dist(px, py, C.x, C.y) < 25 and Baule.ripiego() then
+    local vicino = dist(px, py, C.x, C.y)
+    if vicino < 25 and Baule.ripiego() and not Cassone.rottame.occupato() and not Cassone.rottame.lasciato then
         if pr_cass == nil then
-            pr_cass = Prompt.at(C.x, C.y, C.z + 1.0, T("pr_deposita"))
+            Cassone.testo = if vicino < 6 then Cassone.scritta(p) else T("pr_deposita")
+            pr_cass = Prompt.at(C.x, C.y, C.z + 1.0, Cassone.testo)
             pr_t = 0
+        elseif pr_t == 0 and vicino < 6 then -- una volta al secondo
+            local testo = Cassone.scritta(p)
+            if testo ~= Cassone.testo then
+                Cassone.testo = testo
+                pcall(Prompt.set_text, pr_cass, testo)
+            end
         end
         if pr_cass and Prompt.pressed(pr_cass) then
             deposita(p)
@@ -3253,6 +3449,7 @@ vise.on_tick(function(dt: number)
             table.clear(voglio)
             return
         end
+        prenota_tel()
         local p = me()
         if not p then
             return
@@ -3278,6 +3475,11 @@ vise.on_tick(function(dt: number)
         if not oka and Cassone.arredo.errore ~= tostring(erra) then
             Cassone.arredo.errore = tostring(erra)
             log("arredo: errore: " .. tostring(erra))
+        end
+        local okr, errr = pcall(Cassone.rottame.passo, p, px, py :: number, dt)
+        if not okr and Cassone.rottame.errore ~= tostring(errr) then
+            Cassone.rottame.errore = tostring(errr)
+            log("rottame: errore: " .. tostring(errr))
         end
         prompt_passo(p, px, py :: number, dt)
         icona_passo(dt)
@@ -3367,6 +3569,7 @@ vise.on_tick(function(dt: number)
             pcall(Baule.via)
             pcall(Busta.via)
             pcall(Cassone.arredo.via)
+            pcall(Cassone.rottame.via)
             pcall(introduzione.via, "errore")
             avviso(T("mod"), T("fermata"))
         end
@@ -3374,10 +3577,14 @@ vise.on_tick(function(dt: number)
 end)
 
 vise.on_unload(function(motivo: any)
+    if TEL and TEL.web then
+        pcall(TEL.web.unload)
+    end
     if motivo ~= "shutdown" then -- a gioco che si chiude le funzioni del gioco non rispondono piu'
         pcall(Baule.via)
         pcall(Busta.via)
         pcall(Cassone.arredo.via)
+        pcall(Cassone.rottame.via)
         pcall(via_mappa)
         pcall(Casa.via)
         if blip_covo then

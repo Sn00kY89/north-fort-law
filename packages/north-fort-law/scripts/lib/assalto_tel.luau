@@ -15,6 +15,9 @@
 -- In the chat: A / Enter opens a conversation from the list, B goes back to the list; Left / Right change page from the list only.
 -- Every page stays under LIMIT sprites: the game is said to keep about 400 a frame for all the scripts together.
 
+-- When phone-kit is there (M.web, see assalto_web.luau) the page is a web page of its own and comes back as one picture; everything
+-- else is the same, with one page more, the summary, and the pay inside the rank. Without it this file draws by itself.
+
 -- Texts are UTF-8 and are read here byte by byte: the game's Luau has no utf8 library.
 
 local M = {}
@@ -25,6 +28,7 @@ M.confirmUntil = nil :: number? -- X: waiting for the second press
 M.refuseUntil = nil :: number? -- turning down Hargrove's order: waiting for the second press
 M.page = "cover" -- or "ordine", "covi", "chat", "grado", "paga"
 M.talk = nil :: string? -- on the chat page: whose conversation is open; nil = the list
+M.web = nil :: any -- assalto_web.luau, or nil
 M.sprites, M.dropped = 0, 0 -- drawn in the last tick, and left out because over the limit
 
 ---------------------------------------------------------------- look
@@ -511,9 +515,20 @@ local function guard(): boolean
     return jason
 end
 
+local function webOn(): boolean
+    return M.web ~= nil and M.web.usable()
+end
+local function blackPages(): { string }
+    local l = ctx.pagine()
+    if webOn() and (l[1] == "ordine" or l[1] == "covi") then
+        return { "riepilogo", l[1], "chat", "grado" }
+    end
+    return l
+end
+
 -- the black pages of this moment; the page being read may have gone (the order became the list of hideouts)
 local function pages(): { string }
-    local l = ctx.pagine()
+    local l = blackPages()
     if M.page ~= "cover" and not table.find(l, M.page) then
         turn(l[1])
     end
@@ -543,6 +558,12 @@ local function scroll()
         elseif vise.input.is_down("DOWN") or vise.input.pad_is_down("DPAD_DOWN") then
             step = -1
         end
+    end
+    if webOn() then
+        if step ~= 0 then
+            M.web.scroll(step)
+        end
+        return
     end
     chat.up = math.clamp(chat.up + step, 0, chat.most)
 end
@@ -626,7 +647,7 @@ function M.input(c: any): boolean
         if back then
             return true
         elseif jason and M.live and hit("Y", "Y") then
-            turn(ctx.pagine()[1])
+            turn(blackPages()[1])
         end
         return false
     elseif back and M.talk then
@@ -647,6 +668,12 @@ function M.input(c: any): boolean
     local side = (hit("RIGHT", "DPAD_RIGHT") and 1) or (hit("LEFT", "DPAD_LEFT") and -1) or 0
     if side ~= 0 and #l > 1 then
         turn(l[(table.find(l, M.page) :: number - 1 + side) % #l + 1])
+    elseif M.page == "riepilogo" then
+        if hit("RETURN", "A") then
+            turn(l[2])
+        end
+    elseif M.page == "chat" and webOn() then -- the conversation is the page
+        scroll()
     elseif M.page == "chat" then
         local who = ctx.contatti()
         local step = (hit("DOWN", "DPAD_DOWN") and 1) or (hit("UP", "DPAD_UP") and -1) or 0
@@ -760,7 +787,7 @@ end
 
 ---------------------------------------------------------------- the black side
 
-local TITLE = { ordine = "pag_ordine", covi = "pag_covi", chat = "pag_chat", grado = "pag_grado", paga = "pag_paga" }
+local TITLE = { riepilogo = "web_riepilogo", ordine = "pag_ordine", covi = "pag_covi", chat = "pag_chat", grado = "pag_grado", paga = "pag_paga" }
 local BAR = H - 66 -- the pages at the bottom; the keys are just above, and the page ends at LOW
 local HINT = BAR - 38
 local LOW = HINT - 10
@@ -1382,6 +1409,140 @@ end
 
 ---------------------------------------------------------------- every tick
 
+---------------------------------------------------------------- the same pages, for phone-kit
+
+local told = { alone = false, t = -1, page = "", giro = "", list = {} :: { any }, texts = "" }
+local TEXTS = { n_riepilogo = "web_riepilogo", n_ordine = "pag_ordine", n_covi = "pag_covi", n_chat = "pag_chat", n_grado = "pag_grado",
+    t_aperto = "web_aperto", t_corso = "web_corso", t_fatto = "web_fatto", l_ordine = "web_l_ordine", l_corso = "web_l_corso", l_vicino = "web_l_vicino",
+    apri = "web_apri", officina = "web_officina", contea = "web_contea", dentro = "web_dentro", fuori = "web_fuori", ignota = "web_ignota",
+    refurtiva = "web_refurtiva", ultimo = "web_ultimo", distanza = "ord_distanza", perc = "ord_perc", nessuno = "ord_nessuno", squadra = "ord_rinforzi",
+    busta = "pag_busta", ultima = "pag_ultima", mezza = "pag_mezza", riuscite = "pag_riuscite", incontro = "gra_incontro", vuota = "chat_vuota",
+    chi = "chat_contatto", sotto = "cop_sotto", bonifico = "cop_bonifico", bonifico_no = "cop_bonifico_no", parte = "cop_parte", oggi = "cop_oggi",
+    corse = "cop_corse", servizio = "cop_servizio", pausa = "cop_pausa", flotta = "cop_flotta", auto = "cop_auto", officina_cop = "cop_officina",
+    quote = "cop_quote", chiudi = "cop_chiudi" }
+
+local function orderForWeb(list: { any }, g: any): any
+    local op = ctx.op()
+    local o: any = { senza = if ctx.senza_ordine() then ctx.testo("senza_ordine") else nil }
+    local c
+    if op then
+        c = op.covo
+        local cash, doubt = ctx.solo_contanti()
+        local pending = M.confirmUntil ~= nil and waiting == (if not cash then op elseif doubt then "contanti_forse" else "contanti")
+        o.op, o.sicuro = true, pending or nil
+        o.ripulito = op.consegnato or op.fase == "pulito" or op.fase == "rientro" or nil
+        o.area, o.gang = split(ctx.nome(c))
+        o.fase = if pending and cash and doubt then ctx.testo("contanti_forse") else ctx.fase()
+        o.spiega = if op.consegnato then ctx.spiega(op) else nil
+        o.x = ctx.testo(if pending then "ancora" elseif op.consegnato then "concludi_op" elseif cash then "ord_contanti" else "ord_annulla")
+        local r = ctx.rinforzi()
+        o.rin = if r then { pronto = r.pronto, riga = r.riga, sotto = r.sotto } else nil
+    else
+        local e = list[if M.page == "covi" then math.clamp(M.sel, 1, math.max(1, #list)) else 1]
+        if not e then
+            return o
+        end
+        c = e.covo
+        o.area, o.gang = split(e.nome)
+        o.km, o.tipo, o.vicino = km(e.d), if c.tipo then e.cosa else nil, not e.ordine or nil
+        o.fatto, o.contea = if e.fatto then e.info else nil, c.contea
+        local gear = ctx.in_tenuta()
+        o.tuta, o.tuta_no = if gear then ctx.testo("ord_tuta") else nil, ctx.testo("ord_tuta_no")
+        o.sicuro, o.sicuro_y = M.confirmUntil ~= nil or nil, M.refuseUntil ~= nil or nil
+        o.x = ctx.testo(if o.sicuro then "ancora" else "ord_via")
+        o.y = if e.ordine then ctx.testo(if o.sicuro_y then "ancora" else "ord_rifiuta") else nil
+        o.nota = ctx.nota(c)
+    end
+    o.x0, o.y0, o.num = math.floor(c.x), math.floor(c.y), ctx.fascicolo(c)
+    return o
+end
+
+-- gives the page what is on screen now. Four times a second is enough, or at once when the page changes or a key was pressed
+local function tellWeb(jason: boolean)
+    local web = M.web
+    local asking = if M.confirmUntil or M.refuseUntil then "?" else ""
+    local page = M.page .. asking .. M.sel
+    if page == told.page and ctx.t < told.t and told.t - ctx.t < 1 then
+        return
+    end
+    if M.page ~= "cover" then
+        web.secret()
+    end
+    told.t, told.page = ctx.t + 0.25, page
+    local texts = {}
+    for k, v in TEXTS do
+        texts[k] = ctx.testo(v)
+    end
+    web.give("testi", texts)
+    local base: any = { p = M.page, nuovi = 0, freschi = 0 }
+    if M.page == "cover" then
+        local v = ctx.copertina()
+        local new = ctx.nuovi()
+        v.soci = if not jason then nil elseif new > 0 then string.format(ctx.testo("cop_soci_nuovi"), new) else ctx.testo("cop_soci")
+        v.taxi = {}
+        for i, taxi in { 12, 31, 45 } do
+            v.taxi[i] = { n = string.format(ctx.testo("cop_taxi"), taxi), pausa = i == v.pausa }
+        end
+        web.give("copertina", v)
+        web.give("base", base)
+        return
+    end
+    base.pagine = blackPages()
+    local h, m = ctx.call("CLOCK::GET_CLOCK_HOURS", "->i32"), ctx.call("CLOCK::GET_CLOCK_MINUTES", "->i32")
+    local day = ctx.call("CLOCK::GET_CLOCK_DAY_OF_MONTH", "->i32")
+    base.ora = if h and m then string.format("%02d:%02d", h, m) else ""
+    base.giorno = if day then string.format(ctx.testo("chat_giorno"), day) else ""
+    local who = ctx.contatti()[1]
+    local giro = ctx.chat_giro()
+    if giro ~= told.giro then
+        told.giro, told.list = giro, if who then ctx.chat(who.id) else {}
+    end
+    if M.page == "chat" and who then
+        base.con = who.nome
+        chat.fresh = math.min(chat.fresh + ctx.nuovi(who.id), #told.list)
+        base.freschi = chat.fresh
+        web.give("chat", { lista = told.list })
+        ctx.letti()
+    end
+    base.nuovi = ctx.nuovi()
+    local g, p = ctx.grado(), ctx.paga()
+    g.verso = if g.a then string.format(ctx.testo("gra_verso"), g.ops, g.a, g.poi) else ctx.testo("gra_max")
+    g.quanto = if g.a then math.floor(100 * math.clamp((g.ops - g.da) / (g.a - g.da), 0, 1)) else 100
+    web.give("grado", g)
+    web.give("paga", { aspetta = p.aspetta, busta = p.busta, ultima = p.ultima, mezzanotte = p.mezzanotte })
+    if M.page == "riepilogo" or M.page == "ordine" or M.page == "covi" then
+        local list = ctx.covi()
+        web.give("mappa", ctx.mappa())
+        web.give("ordine", orderForWeb(list, g))
+        if M.page == "covi" and not ctx.op() then
+            local rows = {}
+            for i, e in list do
+                rows[i] = { nome = e.nome, km = km(e.d), info = e.info, fatto = e.fatto or nil, ordine = e.ordine }
+            end
+            local sel = math.clamp(M.sel, 1, math.max(1, #list))
+            web.give("covi", { lista = rows, sel = sel, conta = (string.gsub(string.format(ctx.testo("cov_conta"), sel, sel, #list), "^%d+%-", "")) })
+        end
+        local last = nil
+        for i = #told.list, 1, -1 do
+            if not told.list[i].mio then
+                last = told.list[i]
+                break
+            end
+        end
+        web.give("ultimo", if last and who then { chi = who.nome, testo = last.testo, ora = last.ora } else {})
+    end
+    web.give("base", base)
+end
+
+-- while the browser starts, only the first time: the taxi firm's sign
+local function sign()
+    box(0, 0, W, H, { 244, 241, 232 })
+    box(0, 330, W, 150, { 242, 185, 47 })
+    taxiSign(W * 0.5 - 28, 352)
+    setFont(30, "bold")
+    write((W - width("PARADISE TAXI")) * 0.5, 426, "PARADISE TAXI", TAXI.dark)
+end
+
 function M.screenStep(c: any, ped: string?, open: boolean)
     ctx = c
     loadFont()
@@ -1389,6 +1550,10 @@ function M.screenStep(c: any, ped: string?, open: boolean)
         M.live = false
         release()
         if not open then
+            if M.web then
+                M.web.close()
+            end
+            told.page, told.alone = "", false
             turn("cover")
             screen.lookups = 0
             wasMission = true
@@ -1405,6 +1570,26 @@ function M.screenStep(c: any, ped: string?, open: boolean)
         quads, M.dropped = 0, 0
         cap = LIMIT
         local jason = guard() -- the character may have changed since the last tick: before anything is drawn
+        if jason then
+            told.alone = false
+        elseif webOn() and M.web.isSecret() then -- she sees the cover drawn here: no picture of the page is safe any more
+            told.alone, told.page = true, ""
+            M.web.close()
+        end
+        if webOn() and not told.alone then
+            M.web.open()
+            if M.page ~= "cover" then
+                pages() -- the page being read may have gone
+            end
+            tellWeb(jason)
+            local f = M.web.frame()
+            if f then
+                quad(f.key, toI32(f.tex), 0, 0, W, H, { 255, 255, 255 })
+            else
+                sign()
+            end
+            return
+        end
         if M.page == "cover" then
             cover(jason)
             return

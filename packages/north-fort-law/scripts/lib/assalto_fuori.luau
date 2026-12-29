@@ -211,9 +211,11 @@ end
 function M.noto(h: string): boolean
     return noti[h] ~= nil
 end
+function M.ucciso(h: string, p: string): boolean
+    return K.esiste(h) and K.metri(h, p) <= LONTANO and n("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", h, p, true, true) == true
+end
 function M.da_lui(h: string, p: string): boolean
-    return noti[h] ~= nil and noti[h].presa == true
-        or K.esiste(h) and K.metri(h, p) <= LONTANO and n("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", h, p, true, true) == true
+    return noti[h] ~= nil and noti[h].presa == true or M.ucciso(h, p)
 end
 
 return M

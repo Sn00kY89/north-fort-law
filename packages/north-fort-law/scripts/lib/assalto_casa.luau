@@ -123,7 +123,7 @@ local function ferma_chi_attacca(p: string)
     end
 end
 
--- il punto della base piu' vicino a te: cassettone, spogliatoio e taxi possono stare in posti diversi
+-- il punto della base piu' vicino a te: spogliatoio e taxi possono stare in posti diversi
 local function punto_base(px: number, py: number): (any, number)
     local C, d = nil, math.huge
     for _, q in { K.D.spogliatoio or false, K.taxi() or false } :: { any } do

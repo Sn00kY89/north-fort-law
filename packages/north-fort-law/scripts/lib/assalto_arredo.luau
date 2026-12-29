@@ -1,6 +1,6 @@
 --!strict
--- Quello che sta fermo nell'officina della Paradise Taxi: il cassettone dove si deposita la refurtiva e la cassaforte con la paga (posizioni e
--- modelli scelti dall'utente in gioco, 28/12). Si mettono quando Jason si avvicina, uno alla volta, e si tolgono quando se ne va o lo script si
+-- Quello che sta fermo nell'officina della Paradise Taxi: la cassaforte con la paga e l'armadietto dello
+-- spogliatoio (posizioni e modelli scelti dall'utente in gioco, 28/12). La refurtiva si consegna nell'Impaler (assalto_rottame.luau). Si mettono quando Jason si avvicina, uno alla volta, e si tolgono quando se ne va o lo script si
 -- scarica. VISE::_CREATE_OBJECT non da' il riferimento, quindi si cerca per modello prima e dopo averlo chiesto.
 -- Tasti e soldi non sono qui: assalto.luau (deposito), assalto_busta.luau (paga). Se un oggetto non arriva, il tasto c'e' lo stesso.
 -- K = log, Cassone (cerca, togli, sistema), esiste, casa() (si consegna in officina), spostato() (lo spogliatoio ha cambiato posto), D, salva
@@ -8,11 +8,18 @@ local M: any = {}
 local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 local K: any = nil
 
-M.CASSETTONE = { nome = "cassettone", modello = "0x00ABBC79801C9987", x = -2371.70, y = 481.50, z = 2.35, yaw = -152 } -- vise-validate: model-hash
 M.CASSAFORTE = { nome = "cassaforte", modello = "0x2801CE58677FBCA4", x = -2380.10, y = 485.50, z = 2.35, yaw = 118 } -- vise-validate: model-hash (prop_am_rob_safe_reinforced_medium_01a)
-local MOBILI = { M.CASSETTONE, M.CASSAFORTE }
+M.ARMADIO = { nome = "armadietto", modello = "0xBE5C4E13D5DF45FE", x = -2377.70, y = 485.60, z = 2.35, yaw = -153 } -- vise-validate: model-hash (prop_am_locker_02b)
+local MOBILI = { M.CASSAFORTE, M.ARMADIO }
+-- quello che c'era al posto dell'armadietto: si nasconde finche' c'e' lui. Mai mettere mobili sulla soglia della serranda: il gioco li crede fuori e a
+-- serranda chiusa non li disegna (visto in gioco il 29/12, e FORCE_ROOM_FOR_ENTITY non cambia niente)
+local INGOMBRI = {
+    { x = -2377.20, y = 486.01, z = 2.35, modello = "0x95E30352DF423AE3" }, -- vise-validate: model-hash (prop_am_box_cardboard_13a)
+    { x = -2377.74, y = 485.67, z = 2.35, modello = "0xE26BFDD0E4D9B9F8" }, -- vise-validate: model-hash (prop_am_bin_04a)
+}
+local sgombro = false
 -- la base e' una sola per tutti, qui (deciso dall'utente, 28/12)
-M.SPOGLIATOIO = { x = -2369.183, y = 485.453, z = 3.374 }
+M.SPOGLIATOIO = { x = -2377.80, y = 486.56, z = 3.374 } -- davanti alle ante dell'armadietto
 local CENTRO = { x = -2375, y = 484 }
 local VICINO, LONTANO, ASPETTA, PROVE = 60, 90, 60, 3 -- metri; metri; secondi per un oggetto chiesto; richieste a testa
 
@@ -42,6 +49,24 @@ local function via(q: any)
             s.morente = nil
         end
     end
+end
+-- come il cancello dell'officina (assalto_casa.luau)
+local function sgombera(si: boolean)
+    if sgombro == si then
+        return
+    end
+    sgombro = si
+    local bene = true
+    for _, q in INGOMBRI do
+        local ok
+        if si then
+            ok = Nativi.severa("ENTITY::CREATE_MODEL_HIDE", "v3,f32,u64,b,b->", q.x, q.y, q.z, 0.8, q.modello, false, false)
+        else
+            ok = Nativi.severa("ENTITY::REMOVE_MODEL_HIDE", "v3,f32,u64,b->", q.x, q.y, q.z, 0.8, q.modello, false)
+        end
+        bene = bene and ok
+    end
+    K.log("arredo: scatola e bidone " .. (if si then "tolti" else "rimessi") .. (if bene then "" else ", RIFIUTATO"))
 end
 local function uno(q: any, px: number, py: number)
     local s = stato[q.nome] or { prove = 0 }
@@ -117,12 +142,19 @@ function M.passo(px: number, py: number, dt: number)
     local d = lontano(px, py, CENTRO.x, CENTRO.y)
     for i = 0, #MOBILI - 1 do
         local q = MOBILI[(primo - 1 + i) % #MOBILI + 1]
-        if d > LONTANO or not K.casa() then
+        -- l'armadietto c'e' da quando c'e' lo spogliatoio: chi comincia la storia si veste li' prima della prima consegna
+        if d > LONTANO or not (K.casa() or q == M.ARMADIO and K.D.spogliatoio) then
             via(q)
             if stato[q.nome] then
                 stato[q.nome].prove = 0
             end
-        elseif d < VICINO then
+            if q == M.ARMADIO then
+                sgombera(false) -- tornando si richiede: il gioco puo' averli ricaricati
+            end
+        elseif d < VICINO and (q ~= M.ARMADIO or sgombro or K.Cassone.calma()) then -- mai mentre il mondo si carica
+            if q == M.ARMADIO then
+                sgombera(true)
+            end
             uno(q, px, py)
         end
     end
@@ -130,6 +162,7 @@ end
 -- un'altra partita: gli oggetti restano buoni, si ricercano
 function M.scorda()
     chiesto, attesa = nil, 0
+    sgombera(false) -- il mondo ricaricato puo' averli rimessi: si richiede appena e' calmo
 end
 function M.via()
     for _, q in MOBILI do
@@ -139,6 +172,7 @@ function M.via()
         end
         via(q)
     end
+    sgombera(false)
     stato, chiesto, attesa = {}, nil, 0
 end
 

@@ -20,7 +20,7 @@ local Veicoli = require("@/assalto_veicoli")
 local K: any = nil
 
 M.PUNTO = { x = -2372.6, y = 483.4, z = 3.0 } -- dietro il baule: calcolato, da vedere in gioco
-M.DEPOSITO = { x = -2371.70, y = 481.50, z = 2.35 } -- il cassettone, col tasto
+M.DEPOSITO = { x = -2372.69, y = 490.52, z = 2.35 } -- dietro il baule dell'Impaler (assalto_rottame.luau), col tasto
 local TAXI = { x = -2374.21, y = 486.15 }
 -- il taxi cambia ogni volta: Stanier G2 (visto) e minivan (i due modelli che il gioco usa come taxi, dai dati di Kerosene)
 local MODELLI = { ["0xBF0A70C52349C98F"] = true, ["0xAFB9906D03F76A66"] = true }
@@ -1122,7 +1122,7 @@ local function guarda(p: string, px: number, py: number, dt: number)
         chiudi()
         S.taxi = nil
     end
-    S.manca = if S.al_posto then 0 elseif d < 8 then (S.manca or 0) + dt else S.manca or 0
+    S.manca = if S.al_posto then 0 elseif d < 8 or lontano(px, py, M.DEPOSITO) < 8 then (S.manca or 0) + dt else S.manca or 0
     -- il taxi e' rimasto (roba nel baule, o il gioco non lo lascia togliere): col suo baule il tasto non c'e'. Lo si dice una volta per operazione
     S.resta = if S.al_posto and d < 8 and not S.aperto then (S.resta or 0) + dt else 0
     if S.resta >= 4 then
@@ -1353,7 +1353,7 @@ end
 function M.ripiego(): boolean
     if pronta() == nil then
         return false
-    elseif S.al_posto then -- il taxi c'e' ma e' vuoto: va bene anche il cassettone. Con roba contata dentro si usa solo il baule, o si conterebbe male
+    elseif S.al_posto then -- il taxi c'e' ma e' vuoto: va bene anche l'Impaler. Con roba contata dentro si usa solo il baule, o si conterebbe male
         return not S.aperto and not M.carico()
     end
     return (S.manca or 0) >= (if K.vuota and K.vuota() then 1.5 else MANCA)

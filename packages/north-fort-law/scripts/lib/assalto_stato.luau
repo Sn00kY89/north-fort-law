@@ -24,7 +24,7 @@
 --   quo   = giorno:dollari:visto:notti     D.quota (assalto_quota); vuoto = nil; gli ultimi due solo con l'orologio indietro
 --   rin   = covo                           D.rinuncia: assalto ordinato annullato a mano (assalto_ordine)
 --   mni   = oggetto:quantita',...            D.minimi (quantita' + 1): roba sua scesa sotto D.pagato durante l'assalto
---   vop   = 1                                D.op.vecchia: aperta prima della consegna nel baule, vale anche il cassettone
+--   vop   = 1                                D.op.vecchia: aperta prima della consegna nel baule, vale anche l'Impaler
 --   ser   = 1                                D.op.sera: consegnata, ha gia' passato una mezzanotte aperta; alla prossima si chiude
 --   cred  = chi:pct:pagata:covo            D.cred: operazione consegnata e chiusa, la sua roba si paga ancora fino al prossimo covo ripulito
 --   las   = oggetto:quantita',...            D.lasciati: roba del covo vista uscire dalla tracolla e non tornata (in auto, a terra)

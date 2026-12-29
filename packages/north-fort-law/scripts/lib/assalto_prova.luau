@@ -20,7 +20,7 @@ local A: any = nil -- gli attrezzi di assalto_intro: Incontro, FASI, R(), vai, s
 M.PRIMO = "San4San - La Perle 3" -- lo smercio di sneaker, deciso dall'utente: sempre lui per primo
 local GANG = "San4San" -- se e' vuoto o gia' chiuso, un altro suo
 M.CENTRO = { x = -2379.93, y = 486.12, z = 3.37 } -- Paradise Taxi: da qui si contano i dipendenti (seduti fuori) e ci sta l'icona. Fino al 28/12 era lo spogliatoio
-M.SPOGLIATOIO = { x = -2369.183, y = 485.453, z = 3.374 } -- scelto in gioco il 28/12, come in assalto_arredo.luau
+M.SPOGLIATOIO = { x = -2377.80, y = 486.56, z = 3.374 } -- davanti all'armadietto, come in assalto_arredo.luau
 local ARRIVO = 30 -- metri dalla serranda
 local DENTRO = 15 -- metri dallo spogliatoio della Paradise Taxi: qui si cercano i dipendenti
 local VICINO, LONTANO = 5, 12 -- metri dal dipendente: si comincia a parlare, ci si interrompe

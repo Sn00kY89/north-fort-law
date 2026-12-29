@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- CODENAME: NORTH FORT LAW, the phone app as phone-kit shows it. The page only draws: scripts/lib/assalto_web.luau sends it the state
+     ("stato": n, parte, v) and the scrolling ("scorri"); it answers "pronta" once and "fatto" for each state it has drawn. -->
+<html lang="en"><head><meta charset="utf-8"><title>North Fort Law</title><style>
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:603px;overflow:hidden;background:#0a1322}
+body{--n:#0a1322;--p:#13213a;--p2:#182b4c;--h:#0d192d;--l:#2a4168;--t:#e6eefb;--m:#8fa6c8;--b:#5b9bff;--g:#f0b548;--r:#ff6b5e;font:15px/1.3 Bahnschrift,"Segoe UI",sans-serif;color:var(--t);width:345px;display:flex;flex-direction:column}
+header{flex:none;display:flex;align-items:center;gap:9px;padding:11px 16px 9px;border-bottom:1px solid var(--l);background:var(--h)}header>svg{width:26px;flex:none}.sa{fill:#2459b8;stroke:#7fb0ff;stroke-width:1.2}.sb{fill:#fff}
+header b{display:block;font-size:17px;font-weight:600;font-stretch:87%;line-height:1.1}header span{font-size:12.5px;color:var(--m)}header time{margin-left:auto;text-align:right;font-size:17px;line-height:1.1;white-space:nowrap}header i{display:block;font-style:normal;font-size:12px;color:var(--m)}
+main{flex:1;min-height:0;padding:12px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+h1{font-size:27px;font-weight:700;font-stretch:80%;line-height:1.05;overflow-wrap:anywhere}h1.lungo{font-size:22px}h1,h2,h3,p{margin:0}h3{font-size:18px;font-weight:400;color:var(--m);line-height:1.2}
+dt{font-size:12.5px;color:var(--m)}dd{font-size:16px;font-weight:600}.q{color:var(--m);font-weight:400}small{font-size:12.5px;color:var(--m)}
+article{background:var(--p);border-radius:5px;padding:12px}.sel{box-shadow:0 0 0 2px var(--b)}
+.file{position:relative;margin-top:21px;border-radius:0 5px 5px 5px;padding:14px 13px 12px;background:var(--p2)}.lingua{position:absolute;left:0;top:-22px;height:22px;padding:4px 22px 0 13px;font-size:12.5px;background:var(--p2);border-radius:5px 0 0 0;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 100%,0 100%);white-space:nowrap}
+.testa{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.timbro{flex:none;margin:4px 2px 0 0;padding:3px 9px 2px;border:2px solid var(--g);color:var(--g);font-size:15px;font-weight:700;border-radius:3px;transform:rotate(-7deg)}.timbro.via{border-color:var(--r);color:var(--r)}.timbro.fatto{border-color:#74c98a;color:#74c98a}
+.tre{display:flex;justify-content:space-between;gap:10px;margin-top:14px}.apri{margin-top:12px;padding-top:10px;border-top:1px solid #34507f}
+kbd{display:inline-block;flex:none;width:21px;height:21px;border-radius:50%;text-align:center;font:700 13px/21px Bahnschrift,sans-serif;margin-right:8px;color:#08101d}.A{background:#7ed07f}.B{background:#f07d6d}.X{background:#6fb0ff}.Y{background:#f2c850}
+.mess{display:flex;gap:11px}.hg{flex:none;width:38px;height:38px;border-radius:50%;background:var(--n);color:#ff8fb3;font-weight:700;font-size:16px;line-height:39px;text-align:center}.mess div+div{flex:1;min-width:0}.mess b{display:flex;justify-content:space-between;font-size:15.5px}.mess time{font-weight:400;font-size:12.5px;color:var(--m)}.mess.nuovo time{color:var(--b)}.mess p{font-size:14.5px;color:#c6d5ec;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.due{display:grid;grid-template-columns:1fr 1fr;gap:10px}.due article{display:flex;flex-direction:column}.due strong{font-size:27px;font-stretch:80%;margin:5px 0 4px;line-height:1.15}.due small{margin-top:auto}
+.gal{flex:none;height:34px;width:34px;margin:2px 0 4px -3px}.gal path{fill:none;stroke:var(--g);stroke-width:2.4}.prog{height:4px;background:var(--n);border-radius:2px;margin-bottom:6px}.prog i{display:block;height:100%;background:var(--g);border-radius:2px}
+nav{flex:none;display:flex;border-top:1px solid var(--l);background:var(--h);padding:0 6px}nav div{flex:1;position:relative;text-align:center;font-size:12.5px;color:var(--m);padding:7px 0 8px;border-top:2px solid transparent;margin-top:-1px;white-space:nowrap}nav svg{display:block;width:21px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.8}nav .on{color:var(--t);border-color:var(--b)}nav em{position:absolute;left:50%;margin-left:6px;top:3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--b);color:#08101d;font:700 11.5px/17px Bahnschrift,sans-serif}
+.fasc{gap:9px}.mappa{width:313px;height:150px;background:#0d1a30;border:1px solid var(--l);border-radius:4px;flex:0 1 150px;min-height:70px}.gr{stroke:#1b2d4c}.pt{fill:#5d789f}.via{stroke:var(--b);stroke-width:1.6;stroke-dasharray:4 4}.off{fill:var(--g)}.mira{fill:none;stroke:var(--r);stroke-width:1.8}.mira .c{fill:var(--r)}.et{fill:#c6d5ec;font:12.5px Bahnschrift,sans-serif;paint-order:stroke;stroke:#0d1a30;stroke-width:4px;stroke-linejoin:round}.et.m{fill:#fff;font-weight:700}
+.campi{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.campi div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid #1d304f;padding-bottom:4px}.campi .largo{grid-column:1/3}.campi dd{font-size:14.5px;text-align:right}.campi dt{white-space:nowrap}
+.nota{background:#ece4cf;color:#1d2430;padding:10px 14px 7px;transform:rotate(-1.1deg);margin:3px 3px 2px;box-shadow:0 5px 14px #0007}.nota p{font:14px/1.4 "Segoe Print","Ink Free",cursive}.nota b{display:block;text-align:right;font:700 14px "Segoe Print","Ink Free",cursive;color:#23408a}
+.avviso{color:var(--g)}.azioni{display:flex;gap:10px;margin-top:auto}.azioni div{flex:1 1 auto;display:flex;align-items:center;background:var(--p);border-radius:5px;padding:9px 10px;line-height:1.15}.azioni .si{background:#2459b8;font-weight:600}.azioni .no{color:var(--m)}.azioni .no kbd{background:#42526b}.azioni .cert{background:#7a2b2b;font-weight:600}
+.squadra{display:grid;grid-template-columns:auto 1fr;gap:1px 2px;align-items:center}.squadra small{grid-column:2}
+.lista{flex:1;min-height:0;overflow:hidden;margin:0 -16px;padding:2px 16px}.lista div{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:8px 10px;border-bottom:1px solid #1d304f}.lista small{grid-column:1/3;display:none}.lista .on{background:var(--p2);border-radius:5px;box-shadow:inset 3px 0 0 var(--b)}.lista .on small{display:block}.lista .fatto{color:var(--m)}.lista .ord{color:var(--b)}
+.gradi{padding:4px 12px}.gradi div{display:flex;align-items:center;gap:12px;padding:6px 0;color:var(--m);border-bottom:1px solid #1d304f}.gradi div:last-child{border:0}.gradi .on{color:var(--t);font-weight:600}.gradi span{margin-left:auto}.gradi svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6}.gradi .on svg{stroke:var(--g)}
+.chat{gap:6px;padding:8px 16px 10px;display:block;overflow:hidden}.gg{text-align:center;font-size:12.5px;color:var(--m);margin:4px 0}.lui,.io{width:fit-content;max-width:276px;padding:8px 11px 6px;margin-bottom:6px;font-size:15px;border-radius:3px 11px 11px 11px;background:var(--p)}.io{margin-left:auto;background:#2459b8;border-radius:11px 3px 11px 11px}.chat time{display:block;text-align:right;font-size:12px;color:var(--m);line-height:1.1}.io time{color:#c3d8ff}.lui.nuovo time{color:var(--b)}.vuota{margin-top:40px;text-align:center;color:var(--m)}
+.taxi{flex:1;display:flex;flex-direction:column;background:#f4f1e8;color:#23211c;padding:0 18px}.scacchi{flex:none;height:16px;margin:0 -18px;background:repeating-conic-gradient(#23211c 0 25%,#f2b92f 0 50%) 0 0/16px 16px}.taxi h1{font-size:30px;margin-top:15px}.sub{color:#6d675a}.boni{background:#f2b92f;padding:12px 14px;margin:14px 0 4px;border-radius:4px;font-size:14px}.boni strong{display:block;font-size:34px;font-stretch:80%;line-height:1.1}.taxi h2{font-size:15px;color:#6d675a;font-weight:600;margin:11px 0 3px}.taxi li{list-style:none;display:flex;align-items:center;gap:10px;font-size:16px;padding:7px 0;border-bottom:1px solid #ddd7c7}.taxi li span{margin-left:auto;color:#6d675a;font-size:14.5px}.taxi li i{width:9px;height:9px;border-radius:50%;background:#3f9a4c}.taxi li i.p{background:#e0a11b}.taxi li i.o{background:#a59f90}.taxi .cifre li{border:0;padding:2px 0}.taxi .cifre span{color:inherit;font-weight:600;font-size:16px}.taxi footer{margin:auto -18px 0;padding:13px 18px;border-top:1px solid #ddd7c7;display:flex;justify-content:space-between}.taxi kbd{color:#23211c}
+</style></head><body><script>
+'use strict';
+const S = {}, E = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const lista = x => Array.isArray(x) ? x : Object.keys(x || {}).sort((a, b) => a - b).map(k => x[k]); // an empty Luau table may come as {}
+const t = k => E(S.testi && S.testi[k]), K = l => `<kbd class="${l}">${l}</kbd>`, SVG = (d, c) => `<svg viewBox="0 0 24 24" class="${c || ''}">${d}</svg>`;
+const ICONE = { riepilogo: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>', ordine: '<path d="M3 6h6l2 2h10v11H3z"/><path d="M7 12h10M7 15.5h6"/>', chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', grado: '<path d="M5 9l7-4 7 4M5 14l7-4 7 4M5 19l7-4 7 4"/>' };
+ICONE.covi = ICONE.ordine;
+const galloni = (n, c) => { let d = ''; for (let i = 0; i < n; i++) { const y = 12 + (n - 1) * 2.3 - i * 4.6; d += `<path d="M3 ${y + 3}l9-5 9 5"/>`; } return SVG(d, c); };
+const testa = sotto => `<header><svg viewBox="0 0 24 26"><path class="sa" d="M12 1l10 3v8c0 7-4.500 11-10 13C6.500 23 2 19 2 12V4z"/><path class="sb" d="M12 6.500l1.700 3.700 4 .5-3 2.700.8 4-3.500-2-3.500 2 .8-4-3-2.700 4-.5z"/></svg><div><b>North Fort Law</b><span>${E(sotto)}</span></div><time>${E(S.base.ora)}<i>${E(S.base.giorno)}</i></time></header>`;
+const barra = () => `<nav>${lista(S.base.pagine).map(p => `<div class="${p === S.base.p ? 'on' : ''}">${SVG(ICONE[p] || '')}${t('n_' + p)}${p === 'chat' && S.base.nuovi > 0 ? `<em>${S.base.nuovi}</em>` : ''}</div>`).join('')}</nav>`;
+const nome = o => `<h1 class="${(o.gang || o.area).length > 15 ? 'lungo' : ''}">${E(o.gang || o.area)}</h1>${o.gang ? `<h3>${E(o.area)}</h3>` : ''}`;
+const timbro = o => { const q = o.ripulito ? ['fatto', 't_fatto'] : o.op ? ['via', 't_corso'] : o.fatto ? ['fatto', 't_fatto'] : ['', 't_aperto']; return `<div class="timbro ${q[0]}">${t(q[1])}</div>`; };
+const tasto = (l, s, c) => `<div class="${c || ''}">${K(l)}<span>${s}</span></div>`;
+
+function copertina() {
+  const v = S.copertina, riga = (a, b, c) => `<li>${c === undefined ? '' : `<i class="${c}"></i>`}${a}<span>${b}</span></li>`;
+  const corpo = v.quote ? `<div class="boni">${t('quote')}</div>` : `<div class="boni">${t('bonifico')}<strong>${E(v.bonifico || S.testi.bonifico_no)}</strong>${t('parte')}</div><h2>${t('oggi')}</h2><ul class="cifre">${riga(t('corse'), E(v.corse))}${riga(t('servizio'), E(v.servizio))}</ul><h2>${t('flotta')}</h2><ul>${lista(v.taxi).map(x => riga(E(x.n), t(x.pausa ? 'pausa' : 'servizio'), x.pausa ? 'p' : '')).join('')}${riga(t('auto'), t('officina_cop'), 'o')}</ul>`;
+  return `<section class="taxi"><div class="scacchi"></div><h1>Paradise Taxi</h1><p class="sub">${t('sotto')}</p>${corpo}<footer><span>${v.soci ? K('Y') + E(v.soci) : ''}</span><span>${K('B')}${t('chiudi')}</span></footer></section>`;
+}
+function riepilogo() {
+  const o = S.ordine, m = S.ultimo, g = S.grado, p = S.paga;
+  const file = o && o.area ? `<article class="file sel"><div class="lingua">${t(o.op && !o.ripulito ? 'l_corso' : o.vicino ? 'l_vicino' : 'l_ordine')}</div><div class="testa"><div>${nome(o)}</div>${timbro(o)}</div>${o.op ? `<p style="margin-top:10px">${E(o.fase)}</p>` : `<dl class="tre"><div><dt>${t('distanza')}</dt><dd>${E(o.km)}</dd></div><div><dt>${t('perc')}</dt><dd>${E(g.pct)}%</dd></div></dl>`}<div class="apri">${K('A')}${t('apri')}</div></article>` : `<article class="file sel"><div class="lingua">${t('l_ordine')}</div><p>${t('nessuno')}</p></article>`;
+  const mess = m && m.testo ? `<article class="mess ${S.base.nuovi > 0 ? 'nuovo' : ''}"><div class="hg">HG</div><div><b>${E(m.chi)}<time>${E(m.ora)}</time></b><p>${E(m.testo)}</p></div></article>` : '';
+  return testa(S.testi.chi) + `<main>${file}${mess}<div class="due"><article><dt>${E(g.nome)}</dt>${galloni(g.g, 'gal')}<div class="prog"><i style="width:${g.quanto}%"></i></div><small>${E(g.verso)}</small></article><article><dt>${t(p.aspetta ? 'busta' : 'ultima')}</dt><strong>${E(p.aspetta ? p.busta : p.ultima)}</strong><small>${t('mezza')}: ${E(p.mezzanotte)}</small></article></div></main>` + barra();
+}
+function mappa(o) {
+  const b = S.mappa, W = 313, H = 150, m = 34, lx = Math.min(b.x, o.x), ly = Math.min(b.y, o.y), dx = Math.max(Math.abs(b.x - o.x), 900), dy = Math.max(Math.abs(b.y - o.y), 500);
+  const k = Math.min((W - 2 * m - 60) / dx, (H - 2 * m + 12) / dy), cx = lx + Math.abs(b.x - o.x) / 2, cy = ly + Math.abs(b.y - o.y) / 2, X = x => W / 2 + (x - cx) * k, Y = y => H / 2 - (y - cy) * k;
+  let passo = 500; while (passo * k < 26) passo *= 2; let g = '';
+  for (let x = Math.ceil((cx - W / 2 / k) / passo) * passo; X(x) < W; x += passo) g += `M${X(x).toFixed(1)} 0V${H}`; for (let y = Math.ceil((cy - H / 2 / k) / passo) * passo; Y(y) > 0; y += passo) g += `M0 ${Y(y).toFixed(1)}H${W}`;
+  const pt = lista(b.punti).filter(c => Math.hypot(c.x - o.x, c.y - o.y) > 5).map(c => [X(c.x), Y(c.y)]).filter(([x, y]) => x > 4 && x < W - 4 && y > 4 && y < H - 4).map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6"/>`).join('');
+  const [bx, by, x, y] = [X(b.x), Y(b.y), X(o.x), Y(o.y)], sx = x < bx;
+  // a name beside its mark, away from the line; when there is no room it goes under it, or over it at the bottom
+  const et = (px, py, s, c, sin, d) => { const w = String(s).length * 7.4 + 4, fuori = sin ? px - d - w < 3 : px + d + w > W - 3; return fuori ? `<text class="et ${c}" x="${Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, px))}" y="${py + d + 14 > H - 4 ? py - d - 4 : py + d + 12}" text-anchor="middle">${E(s)}</text>` : `<text class="et ${c}" x="${px + (sin ? -d : d)}" y="${py + 4}" text-anchor="${sin ? 'end' : 'start'}">${E(s)}</text>`; };
+  return `<svg class="mappa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><path class="gr" d="${g}"/><g class="pt">${pt}</g><path class="via" d="M${bx} ${by}L${x} ${y}"/><rect class="off" x="${bx - 5}" y="${by - 5}" width="10" height="10"/>${et(bx, by, S.testi.officina, '', !sx, 10)}<g class="mira"><circle cx="${x}" cy="${y}" r="11"/><path d="M${x} ${y - 17}v9M${x} ${y + 8}v9M${x - 17} ${y}h9M${x + 8} ${y}h9"/><circle class="c" cx="${x}" cy="${y}" r="2.6"/></g>${et(x, y, o.area, 'm', sx, 20)}</svg>`;
+}
+function ordine() {
+  const o = S.ordine;
+  if (!o || !o.area) return testa(S.testi.chi) + `<main><article>${t('nessuno')}</article>${o && o.senza ? `<article class="avviso">${E(o.senza)}</article>` : ''}</main>` + barra();
+  const r = o.rin, campo = (a, b, c, q) => `<div class="${c || ''}"><dt>${a}</dt><dd class="${q ? 'q' : ''}">${b}</dd></div>`;
+  let sotto, az = '';
+  if (o.op) {
+    sotto = `<article>${E(o.fase)}</article>${o.spiega ? `<small>${E(o.spiega)}</small>` : ''}${r ? `<article class="squadra ${r.pronto ? '' : 'q'}">${K('Y')}<b>${t('squadra')}</b><small>${E(r.riga)}</small><small>${E(r.sotto)}</small></article>` : ''}`;
+    az = tasto('X', E(o.x), o.sicuro ? 'cert' : '');
+  } else {
+    sotto = `<dl class="campi">${campo(t('distanza'), E(o.km))}${campo(t('contea'), t(o.contea || 'ignota'), '', !o.contea)}${campo(t('refurtiva'), E(o.tipo || S.testi.ignota), 'largo', !o.tipo)}${o.fatto ? campo(t('ultimo'), E(o.fatto), 'largo') : ''}</dl>${o.nota ? `<div class="nota"><p>${E(o.nota)}</p><b>Hargrove</b></div>` : ''}<small class="${o.tuta ? '' : 'avviso'}">${E(o.tuta || o.tuta_no)}</small>`;
+    az = tasto('X', E(o.x), !o.tuta ? 'no' : o.sicuro ? 'cert' : 'si') + (o.y ? tasto('Y', E(o.y), o.sicuro_y ? 'cert' : '') : '');
+  }
+  return testa(o.num || S.testi.chi) + `<main class="fasc"><div class="testa"><div>${nome(o)}</div>${timbro(o)}</div>${o.x0 === undefined ? '' : mappa({ x: o.x0, y: o.y0, area: o.area })}${sotto}<div class="azioni">${az}</div></main>` + barra();
+}
+function covi() {
+  const c = S.covi, o = S.ordine;
+  if (o && o.op) return ordine();
+  const l = lista(c && c.lista);
+  if (!l.length) return ordine();
+  const da = Math.max(0, Math.min(c.sel - 4, l.length - 8));
+  return testa(c.conta) + `<main><div class="lista">${l.slice(da, da + 8).map((e, i) => `<div class="${da + i + 1 === c.sel ? 'on' : ''} ${e.fatto ? 'fatto' : e.ordine ? 'ord' : ''}"><b>${E(e.nome)}</b><span>${E(e.km)}</span><small>${E(e.info)}</small></div>`).join('')}</div><small class="${o.tuta ? '' : 'avviso'}">${E(o.tuta || o.tuta_no)}</small><div class="azioni" style="margin:0">${tasto('X', E(o.x), !o.tuta ? 'no' : o.sicuro ? 'cert' : 'si')}${o.y ? tasto('Y', E(o.y), o.sicuro_y ? 'cert' : '') : ''}</div></main>` + barra();
+}
+function grado() {
+  const g = S.grado, p = S.paga;
+  return testa(g.nome) + `<main><article><div class="testa"><div><dt>${t('n_grado')}</dt><h1>${E(g.nome)}</h1></div>${galloni(g.g, 'gal')}</div><div class="prog" style="margin-top:12px"><i style="width:${g.quanto}%"></i></div><small>${E(g.verso)}</small>${g.incontro ? `<p style="color:var(--b);margin-top:6px">${t('incontro')}</p>` : ''}</article><div class="due"><article><dt>${t(p.aspetta ? 'busta' : 'ultima')}</dt><strong>${E(p.aspetta ? p.busta : p.ultima)}</strong><small>${t('mezza')}: ${E(p.mezzanotte)}</small></article><article><dt>${t('perc')}</dt><strong>${E(g.pct)}%</strong><small>${t('riuscite')}: ${E(g.ops)}</small></article></div><article class="gradi">${lista(g.gradi).map((r, i) => `<div class="${i + 1 === g.g ? 'on' : ''}">${galloni(i + 1)}${E(r.nome)}<span>${E(r.pct)}%</span></div>`).join('')}</article></main>` + barra();
+}
+let su = 0; // how far up from the newest message
+function chat() {
+  const c = S.chat, l = lista(c && c.lista), nuovi = S.base.freschi || 0;
+  return testa(S.base.con || S.testi.chi) + `<main class="chat">${l.length ? l.map((m, i) => `${m.giorno || i === 0 && m.data ? `<div class="gg">${E(m.giorno || m.data)}</div>` : ''}<div class="${m.mio ? 'io' : 'lui'} ${!m.mio && i >= l.length - nuovi ? 'nuovo' : ''}">${E(m.testo)}<time>${E(m.ora)}</time></div>`).join('') : `<p class="vuota">${t('vuota')}</p>`}</main>` + barra();
+}
+const PAGINE = { cover: copertina, riepilogo, ordine, covi, grado, chat };
+let prima = '', coda = 0;
+function disegna() {
+  coda = 0;
+  if (!S.testi || !S.base || S.base.p === 'cover' && !S.copertina) return;
+  let h = ''; try { h = (PAGINE[S.base.p] || copertina)(); } catch (e) { phone.log('page ' + S.base.p + ': ' + e.message); return; }
+  if (S.base.p !== 'chat') su = 0;
+  if (h !== prima) { document.body.innerHTML = prima = h; }
+  scorri(0);
+  const n = S.n; requestAnimationFrame(() => requestAnimationFrame(() => phone.emit('fatto', n)));
+}
+function scorri(passo) { const c = document.querySelector('.chat'); if (!c) return; su = Math.max(0, Math.min(c.scrollHeight - c.clientHeight, su + passo)); c.scrollTop = c.scrollHeight - c.clientHeight - su; }
+if (window.phone) {
+  phone.on('stato', m => { S.n = m.n; S[m.parte] = m.v; if (!coda) coda = setTimeout(disegna, 0); });
+  phone.on('scorri', p => scorri(p * 34));
+  addEventListener('phone-back', e => e.preventDefault()); // B is read by the script
+  document.addEventListener('DOMContentLoaded', () => phone.emit('pronta', 1));
+}
+</script></body></html>

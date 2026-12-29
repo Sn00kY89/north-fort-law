@@ -11,10 +11,14 @@
   (`VISE::_LOAD_OUTFIT_COLLECTION`, then `MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION` /
   `MISC::_HAS_OUTFIT_REQUEST_LOADED` / `INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED`) follows the VISE cookbook recipe
   "Dressing a Ped From an Outfit Collection", as used by Leonida Patrol. No code is copied.
-- **Phone page**: drawn with the game's render-target natives and the font picture from `vise.gameui.game_atlas`.
+- **phone-kit** by dazacode (<https://github.com/dazacode/phone-kit>, MIT or Apache-2.0) shows the page of the phone app
+  (`scripts/phone_kit/apps/north-fort-law`). It is not included here. The page and `assalto_web.luau`, which talks to it, are written for this project.
+- **Phone page without phone-kit**: drawn with the game's render-target natives and the font picture from `vise.gameui.game_atlas`.
   The drawing code in `scripts/lib/assalto_tel.luau` is written for this project.
 - **Inventory record layout** (container, quantity, number of children) used to read a trunk: as documented in
   tv7/DeepPockets and Maxello1/gtavi-daypack (MIT). No code is copied.
+- **Putting the bag in the trunk**: which game tasks do it, and the shape of the data they take, was learnt from SellYourWeapons by sej0bec
+  (<https://github.com/sejobeciragic16-creator/SellYourWeapons>) and checked with ViceHook's call tracer. `assalto_rottame.luau` is written for this project. No code is copied.
 - **Garment names** (for the outfit comments): GarageDevBuild's outfit catalogue.
 - **Voices** (`assets/voices`): generated with VoiceStudio (debpalash/VoiceStudio), mostly with the Breeze-TTS-2 model, from written descriptions of invented voices. No actor
   is cloned. The model allows **non-commercial use only**, so these files are **not under the MIT license**: do not sell them or use them commercially.
