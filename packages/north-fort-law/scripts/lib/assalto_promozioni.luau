@@ -130,7 +130,7 @@ end
 -- finito l'incontro: l'ordine parte quando Jason se n'e' andato, a qualunque ora. Se si ricarica prima, arriva come gli altri (giorno_dopo)
 local function saluto_passo(p: string)
     local q, o = S.saluto, K.op()
-    if o and not o.consegnato then -- da Comandante ne ha gia' cominciata una sua: il prossimo ordine la mattina dopo la consegna
+    if o and not o.consegnato then -- da Comandante ne ha gia' cominciata una sua: il prossimo ordine la notte dopo la consegna
         S.saluto = nil
         return
     end

@@ -1,5 +1,5 @@
 -- L'introduzione: attesa, contatto, incontro, auto, riposo. Arrivato alla Paradise Taxi
--- comincia il riposo; dopo 24 ore di gioco tocca a K.fine_riposo(). Le fasi dopo (base, prova, consegna) le aggiunge assalto_prova.luau, con M.attrezzi. Resta solo la Montagne in regalo, finche' Jason non la guida. La fase sta in K.D.intro, la scena e le auto in assalto_incontro.luau.
+-- comincia il riposo; dopo 6 ore di gioco tocca a K.fine_riposo(). Le fasi dopo (base, prova, consegna) le aggiunge assalto_prova.luau, con M.attrezzi. Resta solo la Montagne in regalo, finche' Jason non la guida. La fase sta in K.D.intro, la scena e le auto in assalto_incontro.luau.
 -- K (da assalto.luau): D, salva(), T(id), lingua(), manda(id, valori?), avviso(titolo, testo), obiettivo(id) (una volta per passo: vero se l'ha mostrato), percorso(punto), log(testo), fine_riposo(),
 -- e se c'e' voce(id | nil): comincia o si interrompe una battuta (per l'audio futuro).
 -- D.intro = { fase, rif, msg, reg0, guidata, vet, rip, ora }: rip = minuti di gioco gia' riposati, ora = l'ultima letta (vedi adesso);
@@ -26,7 +26,7 @@ local JASON, CORPO_JASON = 0x072B3FF4, "0xFBF1DAE41545B75D" -- vise-validate: mo
 local LONTANO = Incontro.CERTO -- metri: piu' lontano si crea solo dove il terreno si legge davvero (terreno_li). Sul tetto e' il limite
 local REGALO_DA = 120 -- la Montagne: a 120 m ha funzionato in gioco; da piu' lontano potrebbe cadere nel terreno non ancora caricato
 local PRIMO, SECONDO = 15 * 60, 30 * 60 -- secondi di gioco effettivo prima dei due promemoria
-local RIPOSO = 24 * 60 -- minuti di gioco dall'arrivo alla Paradise Taxi
+local RIPOSO = 6 * 60 -- minuti di gioco dall'arrivo alla Paradise Taxi
 local ICONA, MISSIONE = "unita_assalto_hargrove", vise.joaat("BLIP_STYLE_MISSION")
 
 local R: any = {} -- tutto quello che non si salva; si azzera a ogni partita caricata

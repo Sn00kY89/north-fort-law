@@ -16,7 +16,7 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
   - the 27 bases of the 8 gangs: Guardia Brothers, Final Chapter, Kingfishers, Kolt & Associates, Polilla Negra, M7, PTT Youngin and San4San.
 
   The list is sorted by distance, with drug hideouts first.
-- **The police are on your side.** While you wear the gear the police ignore you and you get no stars. The shootout at the hideout (your shots or the gang's) brings the game's police, who go after the gang.
+- **The police are on your side.** While you wear the gear the police ignore you and you get no stars. It lasts as long as you wear it: take it off when you are done (Hargrove reminds you). The shootout at the hideout (your shots or the gang's) brings the game's police, who go after the gang.
 - **Call the squad.** Near the hideout (within 170 m) the order page shows a button, Squad: **Y** on the pad or the keyboard. Hargrove's two men arrive in a Police Buffalo Classic, or on foot if there is no road, and stay with you: they follow you, open fire only once the raid has started, and cannot be killed. At most 3 calls per operation, 60 s apart.
 - **Several bags.** The operation stays open after a hand-in: bring the other bags, then finish it from the app with **X**. Only the bag on your shoulder is handed in: with a second one in your hand, swap them and hand in again. Pay and open operation are kept in the story save, so loading an older save brings both loot and pay back.
 - **Base on the map.** The workshop has its own map icon.

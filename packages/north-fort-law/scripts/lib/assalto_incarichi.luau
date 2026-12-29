@@ -3,7 +3,7 @@
 -- in corsa, o quando se la rimette. Da Comandante c'e' anche l'elenco: li' l'ordine resta in cima, e parte
 -- da solo soltanto vicino al covo, se no non lascerebbe scegliere altro. Chi usava gia' la mod (D.intro.vet = 1) ha l'elenco e basta.
 -- Gira dentro assalto_intro.luau: due volte al secondo, solo con Jason libero, vivo e fuori dalle missioni.
--- D.inc.stato: domani (o riposo) = il prossimo la mattina dopo la consegna, dalle 9, detta la paga; aspetta = tra 6 ore di gioco (contate in
+-- D.inc.stato: domani (o riposo) = il prossimo la notte dopo la consegna, dalle 3, detta la paga (a mezzanotte); aspetta = tra 6 ore di gioco (contate in
 --   D.intro.rip e ora), lo stesso covo se D.inc.covo c'e', se no un altro; offerto = ordine dato, D.inc.covo, finche' non e' consegnato.
 --   D.inc.testo: ok = gli ha gia' detto buon lavoro; vuoto = quello prima era vuoto. D.inc.ultimi = gli ultimi covi, il piu' recente in fondo
 -- D.prom = { g, gr, att }: g = D.giorni dell'ultima consegna; gr e att sono di assalto_promozioni.luau
@@ -21,7 +21,7 @@ local base: any = nil
 M.seme = nil -- un numero: scelte sempre uguali, per le prove
 
 local RIPROVA = 6 * 60 -- minuti di gioco dopo un no o un assalto andato male
-local MATTINA = 9
+local NOTTE = 3 -- tre ore dopo la paga di mezzanotte
 local LEGGE = 8 -- secondi per leggere il messaggio prima che l'assalto cominci da solo
 local VICINO = 400 -- metri: da Comandante l'ordine parte da solo solo qui
 local BASE = 300 -- metri dalla Paradise Taxi: li' non si manda nessuno
@@ -166,7 +166,7 @@ end
 local function offri(perche: string): boolean
     local o = M.prossimo()
     if not o then
-        domani("nessun covo aperto, si riprova domattina")
+        domani("nessun covo aperto, si riprova domani")
         return false
     end
     M.dai(o, perche)
@@ -292,8 +292,8 @@ local function giorno_dopo()
         return
     end
     local t = A.adesso()
-    if t and t % 1440 // 60 >= MATTINA then
-        offri("mattina dopo la consegna")
+    if t and t % 1440 // 60 >= NOTTE then
+        offri("tre ore dopo la paga")
     end
 end
 local function attivo(I: any, p: string, dt: number)

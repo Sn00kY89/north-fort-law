@@ -259,6 +259,7 @@ return {
         f4_aiuto_d = "C'è solo quando l'introduzione non va avanti da sola.",
         aiuto_domanda = "Rispondi in F4, Opzioni avanzate.",
         prima_hargrove = "Prima parla con Hargrove.",
+        aspetta_hargrove = "Nessun ordine per ora. Hargrove ti scriverà.",
         aiuto_passo = "Se sei bloccato: F4, Opzioni avanzate, \"%s\".",
         -- gli incontri di promozione, parola per parola (approvati)
         gr2_00 = "Da quassù sembrano tutti onesti. È per questo che ci vengo.",
@@ -380,6 +381,7 @@ return {
             ris_cons_2 = "Bene. Chiudi la serranda e vai a casa.",
             ris_cons_3 = "Stanotte passa un cliente a ritirarlo.",
             ris_cons_4 = "Visto. Tu oggi hai solo riparato taxi.",
+            ris_tenuta = "Se hai finito, togliti la tenuta. Finché ce l'hai addosso la polizia chiude un occhio, e io devo troppi favori.",
             ris_contanti_1 = "Solo contanti? Io non ho visto niente. Domani un altro indirizzo.",
             ris_contanti_2 = "Solo contanti? Io non ho visto niente. Per me il covo è chiuso.", -- senza un altro ordine domani
             ris_paga_1 = "Ritirato. La tua parte è {soldi}, è in cassaforte, in officina. Se chiedono, sono corse in taxi.",
@@ -655,6 +657,7 @@ return {
         f4_aiuto_d = "Only here when the introduction does not move on by itself.",
         aiuto_domanda = "Answer in F4, Advanced options.",
         prima_hargrove = "Talk to Hargrove first.",
+        aspetta_hargrove = "No orders for now. Hargrove will text you.",
         aiuto_passo = "If you are stuck: F4, Advanced options, \"%s\".",
         -- gli incontri di promozione, parola per parola (approvati)
         gr2_00 = "From up here they all look honest. That's why I come.",
@@ -776,6 +779,7 @@ return {
             ris_cons_2 = "Good. Shut the garage door and go home.",
             ris_cons_3 = "A customer picks it up tonight.",
             ris_cons_4 = "Got it. All you did today was fix cabs.",
+            ris_tenuta = "If you're done, take the gear off. While you wear it the police look the other way, and I owe too many favors.",
             ris_contanti_1 = "Just cash? I didn't see a thing. Another address tomorrow.",
             ris_contanti_2 = "Just cash? I didn't see a thing. As far as I'm concerned, that hideout's closed.",
             ris_paga_1 = "Collected. Your cut is {soldi}, it's in the workshop safe. If anyone asks, it's cab fares.",

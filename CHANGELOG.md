@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- **Shorter waits:** Hargrove sends the first test 6 in-game hours after you reach Paradise Taxi (it was 24), and the next order from 3 AM, three hours after the midnight pay (it was 9 AM).
+- **Clearer app:** while you wait for an order it says that Hargrove will text you, instead of "Talk to Hargrove first".
+- **Gear reminder:** if you still wear the gear a minute after a hand-in, Hargrove texts you to take it off. The police ignore you as long as you wear it.
+- **Shrooms** are now worth $600 each, as in the game (it was $120).
+
 ## 0.6.0
 
 First public version.

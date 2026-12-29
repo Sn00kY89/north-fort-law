@@ -1,9 +1,9 @@
--- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.6.0.
+-- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.6.1.
 -- Raid the game's gang hideouts with the police on your side. The base is the Paradise Taxi workshop: put on the gear at the locker room,
 -- clear the hideout Lieutenant Hargrove orders in the phone app, take the illegal goods and hand them in at the workshop's chest. At midnight
 -- the police collect them, and your share waits in cash in the safe. How to install and use it: README.md.
 
-local VERSIONE = "0.6.0"
+local VERSIONE = "0.6.1"
 -- decide solo come parte un giocatore nuovo: true = con la storia, niente app e nessun covo finche' Hargrove non gli scrive (deciso dall'utente, 28/12);
 -- false = con l'app e tutti i covi, come nella 0.5.0: serve solo ai controlli
 local INTRO_PRONTA = true
@@ -95,15 +95,16 @@ local COVI = {
 -- Quello che sta nei borsoni (elenco di GarageDevBuild, TRUNK_COMMODITIES) e il resto di "Contraband & Cash".
 -- Pagati cosi' nel gioco: banconote segnate T5 180, cocaina 1200, Purple Drank 150, gioielli preziosi 210. Da GarageDevBuild,
 -- non confermati: cristalli 830, gioielli 90. Gli altri sono stime.
--- prezzi visti in gioco: pillole 1.050, ecstasy 1.300 (6 = 7.800, foto dell'utente, 28/12), erba 600 (2 = 1.200, foto, 28/12), anabolizzanti 900 e gioielli 90 (foto, 28/12), gioielli preziosi 210, purple drank 150; gli altri sono stime
+-- prezzi visti in gioco: pillole 1.050, ecstasy 1.300 (6 = 7.800, foto dell'utente, 28/12), erba 600 (2 = 1.200, foto, 28/12), funghetti 600 (3 = 1.800, foto, 29/12), anabolizzanti 900 e gioielli 90 (foto, 28/12), gioielli preziosi 210, purple drank 150; gli altri sono stime
 local REFURTIVA = {
     [0x1447376B] = 150, [0xAFE9DBAA] = 60, [0xB86E6A13] = 900, [0x0C464432] = 5000, [0x1E04E7AF] = 5000,
     [0xB09043FB] = 120, [0xCD1039BD] = 100, [0x700874C8] = 2500, [0x661B9048] = 2000, [0xE60D02F5] = 1200,
     [0x446B2FFD] = 830, [0xED5FEE9F] = 1300, [0xB6FB86ED] = 3000, [0xC4068DE5] = 600, [0x0E75D177] = 120,
     [0x20B875FC] = 90, [0x38AA25DF] = 60, [0x4D394EFD] = 150, [0xFAEF2A6A] = 180, [0xF7E34C21] = 150,
     [0x8F9D8CFA] = 1050, -- sacchi di pillole: 6 valgono $6.300 nel gioco (foto dell'utente, 2026-12-27; prima una stima, 100)
-    [0x2344AD8C] = 150, [0xF60E30DB] = 500, [0x849EFA14] = 120, [0xD298FD10] = 1000,
+    [0x2344AD8C] = 150, [0xF60E30DB] = 500, [0xD298FD10] = 1000,
     [0xBEFB879F] = 600, -- erba: 2 valgono $1.200 nel gioco (foto dell'utente, 2026-12-28; prima una stima, 250)
+    [0x849EFA14] = 600, -- funghetti: 3 valgono $1.800 nel gioco (foto dell'utente, 2026-12-29; prima una stima, 120)
     [0xF0C21B48] = 210, -- gioielli preziosi: 12 valgono $2.520 nel gioco (visto il 2026-12-23)
     [0x961EDE90] = 90, [0xC7E59BAC] = 90, [0xB705AF17] = 210, [0x8F07F1C7] = 30, -- altri gioielli, gemme, imitazioni
 }
@@ -968,6 +969,7 @@ local function registra(o: any, tot: number): string
     if not o.consegnato then -- riuscita: conta una volta sola, gia' da qui (se chiudi il gioco non la perdi)
         o.consegnato = true
         D.ops += 1
+        introduzione.favori_t, introduzione.favori_detto = 0, nil
     end
     ricorda_op()
     return T("depositata", soldi(tot), o.pct, soldi(piena))
@@ -1605,7 +1607,7 @@ local function avvia(covo: any, ordinata: boolean?): (string?, ...any)
         return "riavvia"
     end
     if not introduzione.permette(covo) then -- fino a Comandante solo il covo ordinato da Hargrove
-        return "prima_hargrove"
+        return introduzione.perche_no()
     end
     if op and not op.consegnato then
         return "gia_op"
@@ -2148,6 +2150,9 @@ do
             return D.intro.fase == "consegna"
         end,
         pagati = introduzione.pagati,
+        riuscita = function() -- consegnato nel baule di un taxi
+            introduzione.favori_t, introduzione.favori_detto = 0, nil
+        end,
         segna = ricorda_op, inventario = inventario, quantita = quantita, mano = borsone_in_mano, chi = personaggio, jason = Messaggi.jason,
         morto = morto, esiste = esiste, manda = Messaggi.manda })
     Busta.inizia({ log = log, D = D, T = T, soldi = soldi, salva = salva, Prompt = Prompt, tasca = tasca, tasca_max = TASCA_MAX,
@@ -2201,7 +2206,7 @@ local function scegli_covo()
     if not io or Messaggi.jason(io) ~= true then
         return
     elseif introduzione.aperti() == "nessuno" then
-        avviso(T("t_operazioni"), T("prima_hargrove"))
+        avviso(T("t_operazioni"), T(introduzione.perche_no()))
         return
     end
     menu_aperto_a = orologio()
@@ -2950,6 +2955,30 @@ do
         return f == "attesa" or f == "contatto" or f == "incontro" or f == "auto" or f == "registra" or f == "riposo"
             or (f == "attivo" and introduzione.aperti() == "nessuno")
     end
+    -- perche' non si puo' cominciare: gli deve ancora parlare, oppure aspetta che Hargrove gli scriva
+    function introduzione.perche_no(): string
+        if D.intro.fase == "attivo" and D.prom.att then -- promosso: finche' non va a parlargli non arrivano ordini
+            return "prima_hargrove"
+        end
+        local riprova = D.intro.fase == "prova" and D.inc.stato == "attesa" -- la prova e' andata male: tra qualche ora si rifa'
+        return if riprova or (introduzione.senza_ordine() and not introduzione.fuori()) then "aspetta_hargrove" else "prima_hargrove"
+    end
+    -- operazione riuscita e tenuta ancora addosso dopo un po': Hargrove gli dice di toglierla, se no la polizia continua a ignorarlo.
+    -- Una volta per operazione, ogni mezzo secondo; tolta prima, o cominciata un'altra operazione, non se ne parla
+    function introduzione.favori(dt: number)
+        if not introduzione.favori_t then
+            return
+        elseif not in_tenuta or (op and not op.consegnato) then
+            introduzione.favori_t = nil
+            Messaggi.scarta("ris_tenuta")
+            return
+        end
+        introduzione.favori_t += dt
+        if introduzione.favori_t >= 60 and not introduzione.favori_detto then
+            introduzione.favori_detto = true
+            Messaggi.manda("ris_tenuta")
+        end
+    end
     -- finita l'introduzione l'elenco dei covi si apre da Comandante, detto da Hargrove. Chi usava gia' la mod l'ha sempre
     function introduzione.lista(): boolean
         local P = D.prom
@@ -3028,6 +3057,7 @@ do
         local nome, f = op.covo.nome, D.intro.fase
         op.consegnato = true
         D.ops += 1
+        introduzione.favori_t, introduzione.favori_detto = 0, nil
         D.cred, D.lasciati, D.minimi = nil, {}, {}
         termina()
         log("solo contanti: " .. nome .. " chiuso come riuscito, niente da pagare")
@@ -3070,6 +3100,7 @@ do
 
     -- un'altra partita, oppure si ricomincia
     function introduzione.da_capo()
+        introduzione.favori_t, introduzione.favori_detto = nil, nil
         chiudi_scelta("annullata, partita cambiata")
         ferma = false
         if Intro then
@@ -3214,7 +3245,7 @@ local function obbedisci(w: string, p: string)
         chiudi_scelta("risposta: " .. scelta.pagina._items_by_id[w].label)
         risposta(x, y, z) -- dove sei quando rispondi
     elseif (w == "operazioni" and introduzione.aperti() == "nessuno") or (w == "covo" and introduzione.aperti() ~= "tutti") then -- premuta prima che la voce sparisse
-        avviso(T("t_operazioni"), T("prima_hargrove"))
+        avviso(T("t_operazioni"), T(introduzione.perche_no()))
     elseif w == "operazioni" then
         covi_in_f4()
     elseif w == "zero" then
@@ -3549,6 +3580,7 @@ vise.on_tick(function(dt: number)
             end
             -- la polizia ti lascia stare in tenuta o in operazione (fino alla consegna), mai nelle missioni della storia
             local mia = op ~= nil and not op.consegnato and not op.ripresa and op.chi == chi_ora -- non quella dell'altro
+            introduzione.favori(0.5)
             Scudo.passo(p, op, (in_tenuta or mia) and not missione, px, py :: number, 0.5)
         end
     end)

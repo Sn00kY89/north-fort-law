@@ -249,6 +249,7 @@ local function entra(cosa: { [number]: number }, chi: string?): boolean
     if o and not o.consegnato then
         o.consegnato, prima = true, S.jason == true -- il messaggio e' di Jason
         D.ops += 1
+        K.riuscita()
     end
     S.cambiato = true
     if da_dire then -- era il borsone che si aspettava di contare: non e' piu' uno sconosciuto. Senza, ripreso e rimesso si contava due volte (27/12)
