@@ -1,7 +1,7 @@
 # CODENAME: NORTH FORT LAW
 
-A **VISE (VODKA) Luau script for GTA VI**: raid the game's gang hideouts with the police on your side.
-The mod itself is pure Luau. Its phone app is drawn by **phone-kit**, a separate plugin (see Requirements).
+A **VISE package for GTA VI (VODKA)**: raid the game's gang hideouts with the police on your side.
+The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit**, a separate plugin (see Requirements).
 
 ---
 
@@ -38,9 +38,21 @@ The mod itself is pure Luau. Its phone app is drawn by **phone-kit**, a separate
 
 1. **Close the game.**
 2. Install **phone-kit**, if you do not have it: the game folder must have `plugins/phone-kit.asi` and `plugins/PhoneKit/phone-kit-host.exe`. If your antivirus blocks the second one, you get the simpler app.
-3. Copy the **`packages`** and **`scripts`** folders into the game folder, the one with `vodka.exe`. They add two folders and replace nothing of other mods: `packages/north-fort-law` (the mod) and `scripts/phone_kit/apps/north-fort-law` (the page of the phone app).
+3. Download this repository (**Code → Download ZIP**), open the zip and copy the **`packages`** and **`scripts`** folders into the game folder, the one with `vodka.exe`:
+
+   ```text
+   game folder (vodka.exe)
+   ├── packages
+   │   └── north-fort-law            the whole mod: scripts, voices, icons
+   └── scripts
+       └── phone_kit
+           └── apps
+               └── north-fort-law    only the page of the phone app, for phone-kit
+   ```
+
+   Nothing goes loose into `scripts`, and no file of other mods is replaced. **Without phone-kit you only need `packages`.**
 4. Load your story save and keep playing. After the story mission "Welcome to Vice City", **Lieutenant Hargrove texts Jason**: meet him at the place marked on the map, after 9 PM. The Paradise Taxi app appears on the phone with his first message.
-5. When he orders the first raid, go to the **Paradise Taxi** workshop, across from the casino in Balsero (the taxi icon on the map), and press the prompt at the locker room to put on the gear. The order is in the app: with Jason, open it and press Y.
+5. When he orders the first raid, go to the **Paradise Taxi** workshop, across from the casino in Balsero (the taxi icon on the map), and press the prompt at the metal locker, next to the bathroom, to put on the gear. The order is in the app: with Jason, open it and press Y.
 
 To play the story again from the beginning: **F4 → CODENAME: NORTH FORT LAW - Advanced options → Start over**.
 
