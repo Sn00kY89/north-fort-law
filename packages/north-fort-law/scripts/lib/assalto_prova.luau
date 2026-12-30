@@ -2,7 +2,7 @@
 -- di Hargrove, e finisce con la prima refurtiva consegnata: da li' la fase e' attivo. Le fasi girano dentro assalto_intro.luau: due volte
 -- al secondo, solo con Jason libero, vivo e fuori dalle missioni.
 -- Dove si e' arrivati sta in D.inc: covo = il covo assegnato, stato =
---   in base: taxi (torna alla Paradise Taxi), gente (i dipendenti), tenuta (vestirsi)
+--   in base: taxi (torna alla Paradise Taxi), gente (i dipendenti), tenuta (vestirsi nella roulotte)
 --   in prova: via (si puo' cominciare), attesa (andata male: si riprova dopo qualche ora di gioco, contata in D.intro.rip e ora)
 -- Sulle persone solo letture: i dipendenti sono del gioco, non si creano, non si muovono e non si tolgono.
 -- L'ordine non scade: l'assalto comincia quando Jason si mette la tenuta, e se la toglie prima di sparare torna ad aspettare
@@ -20,9 +20,9 @@ local A: any = nil -- gli attrezzi di assalto_intro: Incontro, FASI, R(), vai, s
 M.PRIMO = "San4San - La Perle 3" -- lo smercio di sneaker, deciso dall'utente: sempre lui per primo
 local GANG = "San4San" -- se e' vuoto o gia' chiuso, un altro suo
 M.CENTRO = { x = -2379.93, y = 486.12, z = 3.37 } -- Paradise Taxi: da qui si contano i dipendenti (seduti fuori) e ci sta l'icona. Fino al 28/12 era lo spogliatoio
-M.SPOGLIATOIO = { x = -2377.80, y = 486.56, z = 3.374 } -- davanti all'armadietto, come in assalto_arredo.luau
+M.SPOGLIATOIO = { x = -2678.66, y = 589.13, z = 4.044 } -- la roulotte: davanti all'armadietto, come in assalto_arredo.luau
 local ARRIVO = 30 -- metri dalla serranda
-local DENTRO = 15 -- metri dallo spogliatoio della Paradise Taxi: qui si cercano i dipendenti
+local DENTRO = 15 -- metri dalla Paradise Taxi: qui si cercano i dipendenti
 local VICINO, LONTANO = 5, 12 -- metri dal dipendente: si comincia a parlare, ci si interrompe
 local NESSUNO, VISTO = 20, 40 -- secondi: nessuno in giro, oppure c'e' ma Jason non gli si avvicina
 local RIPROVA = 6 * 60 -- minuti di gioco dopo una prova andata male
@@ -261,7 +261,7 @@ local function in_pausa(dt: number): boolean
     return R.pausa > 0
 end
 local function fase_base(_I: any, p: string, dt: number)
-    fermo(dt, p, M.CENTRO, ARRIVO)
+    fermo(dt, p, if K.D.inc.stato == "tenuta" then M.SPOGLIATOIO else M.CENTRO, ARRIVO)
     if in_pausa(dt) then
         return
     end

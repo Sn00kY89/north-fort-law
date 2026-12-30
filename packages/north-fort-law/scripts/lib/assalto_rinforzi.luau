@@ -26,7 +26,7 @@ local STILE_GUIDA = 1074528293
 local VUOTO = string.rep("\0", 16)
 local LONTANO = 150 -- oltre questa distanza dal giocatore si toglie la nostra pattuglia, a operazione finita
 local SICURO = 12 -- GET_SAFE_COORD_FOR_PED: niente interni, niente acqua (come Kerosene)
-local TIRO, LEGA, RIENTRO = 45, 20, 8 -- metri: un criminale piu' lontano non e' un bersaglio; da Jason, oltre si smette di sparare; tornati a tanto si ricomincia
+local TIRO, LEGA = 45, 24 -- metri: un criminale piu' lontano non e' un bersaglio; da Jason, oltre si smette di sparare e si torna
 
 local K: any = nil -- funzioni e dati di assalto.luau
 local cast: any = nil
@@ -126,8 +126,8 @@ local function strada(x: number, y: number, z: number): any
     return q
 end
 
--- una prova al volo: verso dove guarda la telecamera (dalla telecamera al giocatore), senza dipendere da gradi o radianti
-local function in_vista(g: any, x: number, y: number, bordo: number?): boolean -- bordo = il coseno: 0.5 sono 60 gradi per lato
+-- verso dove guarda la telecamera (dalla telecamera al giocatore), senza dipendere da gradi o radianti
+local function sguardo(g: any): (number?, number?)
     local ok, cx, cy = n("CAMERA::GET_GAMEPLAY_CAM_COORD", "->v3")
     local dx: number, dy: number = 0, 0
     if ok and type(cx) == "number" then
@@ -137,12 +137,20 @@ local function in_vista(g: any, x: number, y: number, bordo: number?): boolean -
     if l < 0.5 then -- prima persona
         local okf, fx, fy = n("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", g.p)
         if not okf or type(fx) ~= "number" then
-            return false
+            return nil
         end
         dx, dy, l = fx, fy :: number, math.max(0.01, math.sqrt(fx * fx + fy * fy))
     end
+    return dx / l, dy / l
+end
+-- una prova al volo
+local function in_vista(g: any, x: number, y: number, bordo: number?): boolean -- bordo = il coseno: 0.5 sono 60 gradi per lato
+    local dx, dy = sguardo(g)
+    if not dx then
+        return false
+    end
     local ax, ay = x - g.x, y - g.y
-    return (dx * ax + dy * ay) / (l * math.max(0.01, math.sqrt(ax * ax + ay * ay))) > (bordo or 0.5)
+    return (dx * ax + dy * ay) / (math.max(0.01, math.sqrt(ax * ax + ay * ay))) > (bordo or 0.5)
 end
 
 local function modello_pronto(): boolean
@@ -439,6 +447,7 @@ end
 -- Jason scavalca una recinzione e loro restano fuori (utente, 27/12): si ricordano i suoi ultimi passi, e chi resta bloccato riparte da uno di
 -- quelli, alle sue spalle. Mai davanti ai suoi occhi, ne' da dove sparisce ne' dove compare
 local PASSO, PASSI, BLOCCATO, PERSO = 1.5, 40, 5, 12 -- metri tra due passi; quanti; secondi fermo lontano da lui; secondi a piu' di 40 metri
+local LASCIATI = 60 -- metri: scesi piu' lontano, non arrivano piu' a piedi
 local DIETRO, ANCORA = 7, 18 -- metri da Jason: piu' vicino lo si vede dalla telecamera
 local function traccia(s: any)
     local g = giro
@@ -468,7 +477,7 @@ local function traccia(s: any)
         end
     end
 end
-local function riporta(s: any, a: any, x: number, y: number, dj: number): boolean
+local function riporta(s: any, a: any, x: number, y: number, dj: number, perche: string): boolean
     local g = giro
     if in_vista(g, x, y) or in_auto(a.h) then
         return false
@@ -485,7 +494,7 @@ local function riporta(s: any, a: any, x: number, y: number, dj: number): boolea
                 return false
             end
             n("TASK::CLEAR_PED_TASKS", "h,b->", a.h, true)
-            log(string.format("agente bloccato a %.0f m da te: riportato alle tue spalle, a %.0f m", dj, d))
+            log(string.format("agente %s a %.0f m da te: riportato alle tue spalle, a %.0f m", perche, dj, d))
             return true
         end
     end
@@ -500,7 +509,264 @@ local function proteggi(a: any, dt: number)
         n("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", a.h, true)
     end
 end
-local function agente_passo(s: any, a: any, p: string, gang: { string }, dt: number)
+---------------------------------------------------------------- come si muovono e a chi sparano
+
+-- Chiesto dall'utente il 29/12: stavano addosso a Jason e sparavano solo a chi avevano davanti. Adesso lo seguono piu' larghi, uno per lato, stanno
+-- fermi quando lui e' fermo, si tolgono di mezzo, e sparano a chi vedono da qualunque parte sia
+local LATO, INDIETRO = 3, -5.5 -- il posto di ognuno rispetto a Jason
+local FERMI_ENTRO, RIPARTE = 9, 11 -- metri: lui fermo e loro entro tanto, restano dove sono; oltre, lo raggiungono
+local PIANO = 2.5 -- metri di dislivello: oltre, e' un piano sopra o sotto, e "vicino" in pianta non vale
+local TORNATO = 12 -- metri: chi era oltre LEGA ricomincia a sparare da qui
+local CIECO = 28 -- metri: fin qui va bene anche un criminale che non vede
+local INUTILE, SALTA = 8, 6 -- secondi contro uno mai visto senza sparare un colpo, e poi per quanto lo si lascia stare
+local LETTURE = 2 -- visuale: letture per agente a giro (mezzo secondo)
+local vista = { letture = 0, si = 0 } -- per il log
+
+-- quanto si muove Jason: `vel` in m/s, `fermo_t` da quanti secondi resta entro 3 metri dallo stesso punto
+local function passo_di_jason(s: any, dt: number)
+    local g, q = giro, s.jason
+    if not q then
+        s.jason = { x = g.x, y = g.y, ax = g.x, ay = g.y, vel = 0, fermo_t = 0 }
+        return
+    end
+    q.vel = dist(q.x, q.y, g.x, g.y) / dt
+    q.x, q.y = g.x, g.y
+    if dist(q.ax, q.ay, g.x, g.y) > 3 then
+        q.ax, q.ay, q.fermo_t = g.x, g.y, 0
+    else
+        q.fermo_t += dt
+    end
+end
+
+-- un agente vede questo criminale? nil = la funzione non risponde
+local function vede(a: any, h: string): boolean?
+    local ok, si = n("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY", "h,h,b,b->b", a.h, h, false, false)
+    if not ok or type(si) ~= "boolean" then
+        return nil
+    end
+    vista.letture += 1
+    vista.si += if si then 1 else 0
+    return si
+end
+
+-- i criminali in piedi, letti una volta sola per tutti e due gli agenti
+local function in_piedi(gang: { string }, p: string): { any }
+    local l = {}
+    for _, h in gang do
+        if h ~= p and K.esiste(h) and not K.giu(h) then
+            local x, y = K.pos(h)
+            if x then
+                table.insert(l, { h = h, x = x, y = y, dj = dist(x, y, giro.x, giro.y) })
+            end
+        end
+    end
+    return l
+end
+-- il criminale a cui sparare, i metri, e se lo vede. Chi vede viene prima; se non vede nessuno va bene lo stesso il migliore li' vicino, e la linea di
+-- tiro la cerca il combattimento del gioco (30/12, Southside 3: 53 si su 863 letture con la gang a 9-20 metri, e non sparavano mai)
+local function scegli(a: any, p: string, gang: { any }, x: number, y: number, dt: number): (string?, number, boolean)
+    local note = a.viste or {}
+    a.viste = {}
+    local l = {}
+    for _, g in gang do
+        local h, d = g.h, dist(g.x, g.y, x, y)
+        if d < TIRO then
+            local v = note[h] or { t = math.huge, visto_t = math.huge, salta = 0, inutile = 0 }
+            v.t += dt
+            v.visto_t += dt
+            v.salta = math.max(0, v.salta - dt)
+            v.dj = g.dj
+            v.d, v.voto = d, g.dj + d * 0.3 - (if v.contro then 15 else 0) - (if h == a.bersaglio then 8 else 0)
+            a.viste[h] = v
+            table.insert(l, { h = h, v = v })
+        end
+    end
+    for i = 1, LETTURE do
+        -- prima si conferma il migliore tra quelli che vedeva, poi quello letto da piu' tempo (o mai: allora il piu' vicino)
+        local chi: any = nil
+        for _, e in l do
+            if i == 1 and e.v.si and e.v.t > 1 and (not chi or e.v.voto < chi.v.voto) then
+                chi = e
+            end
+        end
+        if not chi then
+            for _, e in l do
+                if e.v.t > 1 and (not chi or e.v.t > chi.v.t or e.v.t == chi.v.t and e.v.voto < chi.v.voto) then
+                    chi = e
+                end
+            end
+        end
+        if not chi then
+            break
+        end
+        chi.v.si, chi.v.t, chi.v.contro = vede(a, chi.h), 0, combatte(chi.h, p)
+        if chi.v.si then
+            chi.v.visto_t = 0
+        end
+    end
+    local meglio: any, meno, visto = nil, math.huge, false
+    for _, e in l do
+        local suo = e.h == a.bersaglio
+        local si = e.v.visto_t <= (if suo then 3 else 1) -- chi ha gia' sotto tiro si puo' nascondere un momento
+        if si or e.v.salta <= 0 and e.v.d <= CIECO and e.v.dj <= LEGA then -- piu' lontano da Jason non ci arriverebbero: avanti e indietro
+            -- appena cominciato non si cambia, se non per uno che si vede
+            local voto = e.v.voto - (if si then 1000 else 0) - (if suo and a.su < 3 then 500 else 0)
+            if voto < meno then
+                meglio, meno, visto = e, voto, si
+            end
+        end
+    end
+    return if meglio then meglio.h else nil, if meglio then meglio.v.d else math.huge, visto
+end
+
+-- troppo vicino a Jason, o tra lui e quello che guarda: un passo di lato e indietro, una volta, poi per qualche secondo basta
+local libero = buffer.create(32)
+local function posto_libero(s: any, a: any, x: number, y: number, avanti: boolean): (number?, number?, number?)
+    local g = giro
+    local dx, dy = sguardo(g)
+    if not dx then
+        return nil
+    end
+    local function altri_lontani(qx: number, qy: number): boolean
+        for _, altro in s.agenti do
+            if altro ~= a and K.esiste(altro.h) and lontano_da(altro.h, qx, qy) < 2 then
+                return false
+            end
+        end
+        return true
+    end
+    local mio = if (x - g.x) * -dy + (y - g.y) * dx >= 0 then 1 else -1 -- dalla parte dove sta gia': non attraversa davanti a lui
+    local punti = {}
+    if avanti and (x - g.x) * dx + (y - g.y) * dy > 0 then -- in una porta stretta alle spalle di Jason non ci passa: lo precede. Mai se dovrebbe attraversarlo
+        punti = { { 6.5, 2.5 * mio }, { 6.5, -2.5 * mio }, { 6.5, 0 } }
+    end
+    -- a 5,7 metri: se Jason si gira e lo guarda, non e' di nuovo "davanti"
+    table.insert(punti, { -4.5, 3.5 * mio })
+    table.insert(punti, { -4.5, -3.5 * mio })
+    for _, q in punti do
+        local qx, qy = g.x + dx * q[1] - dy * q[2], g.y + dy * q[1] + dx * q[2]
+        buffer.fill(libero, 0, 0)
+        local ok, si = n("PATH::GET_SAFE_COORD_FOR_PED", "v3,b,buf,i32->b", qx, qy, g.z, false, libero, SICURO)
+        if ok and si == true then
+            local lx, ly, lz = buffer.readf32(libero, 0), buffer.readf32(libero, 4), buffer.readf32(libero, 8)
+            if dist(lx, ly, qx, qy) <= (if q[1] > 0 then 1 else 2) and math.abs(lz - g.z) <= 2 and altri_lontani(lx, ly) then
+                return lx, ly, lz
+            end
+        end
+    end
+    for i = #(s.tracce or {}), 1, -1 do -- dove Jason e' passato si cammina di sicuro
+        local q = s.tracce[i]
+        local d = dist(q.x, q.y, g.x, g.y)
+        if d >= 4 and d <= 9 and math.abs(q.z - g.z) <= 1.5 and not in_vista(g, q.x, q.y) and altri_lontani(q.x, q.y) then
+            return q.x, q.y, q.z - 1
+        end
+    end
+    return nil
+end
+local function si_sposta(s: any, a: any, x: number, y: number, dj: number, dt: number): boolean
+    -- Jason lo punta: lo sta mandando via. Nello scontro solo per i primi due secondi: poi e' lui che gli sta davanti alla mira, e lo sparo e' spento
+    a.mirato_t = if s.mirato == a then (a.mirato_t or 0) + dt else 0
+    if s.mirato == a and (a.mirato_t <= 2 or s.finita or not s.op.sparato) then
+        a.impiccio = 0
+        return false
+    end
+    local male = dj < 2 or s.mirato == a and dj < 12 and in_vista(giro, x, y, 0.87) -- anche da piu' lontano gli copre il bersaglio
+    if not male and dj < 5 and not s.finita then -- a cose fatte li si guarda per mandarli via, e anche prima dello sparo: con LT stanno fermi
+        male = (s.op.sparato or not (vise.input.is_down("RMB") or vise.input.pad_is_down("LT"))) and in_vista(giro, x, y, 0.87)
+    end
+    a.impiccio = if male then (a.impiccio or 0) + dt else 0
+    if a.impiccio < 1 or a.riposo > 0 then
+        return false
+    end
+    local avanti = a.ritenta > 0 and dist(x, y, a.da_x, a.da_y) < 1.5 -- quello di prima non e' servito: e' ancora li'
+    local qx, qy, qz = posto_libero(s, a, x, y, avanti)
+    a.riposo = if a.bersaglio then 8 else 4 -- anche senza un posto: non si cerca a ogni giro
+    if not qx or not n("TASK::TASK_GO_TO_COORD_ANY_MEANS", "h,v3,f32,h,b,u32,f32->", a.h, qx, qy, qz, if a.bersaglio then 2.0 else 1.0, VUOTO, false, 0, -1.0) then
+        return false
+    end
+    a.impiccio, a.via, a.via_x, a.via_y = 0, 4, qx, qy
+    a.da_x, a.da_y, a.ritenta, a.sceso = x, y, if avanti then 0 else 15, nil
+    a.bersaglio, a.segue = nil, nil
+    a.conti.mosse += 1
+    return true
+end
+
+-- per il log: ogni 20 secondi di assalto, una riga per agente
+local function conti_nuovi(): any
+    return { t = 0, attivo = 0, ciechi = 0, contro = 0, spari = 0, segue = 0, fermo = 0, metri = 0, mosse = 0, bersagli = 0 }
+end
+local function conta_passo(s: any, a: any, dj: number, dt: number, combatte_lui: boolean)
+    if not s.op.sparato or s.finita then
+        return
+    end
+    local c = a.conti
+    c.t += dt
+    c.metri += dj * dt
+    if a.bersaglio then
+        c.contro += dt
+        c.attivo += if combatte_lui then dt else 0
+    elseif a.fermo > 0 then
+        c.fermo += dt
+    else
+        c.segue += dt
+    end
+    if c.t >= 20 then
+        log(string.format("agente %d, %.0f s: contro criminali %.0f s, in combattimento %.0f s (%d bersagli nuovi, %d non visti, visto sparare %d volte), in cammino %.0f s, fermo %.0f s, in media a %.0f m da te, spostato di mezzo %d volte; visuale %d si su %d",
+            a.posto + 2, c.t, c.contro, c.attivo, c.bersagli, c.ciechi, c.spari, c.segue, c.fermo, c.metri / c.t, c.mosse, vista.si, vista.letture))
+        a.conti = conti_nuovi()
+    end
+end
+
+-- a ogni tick, solo per chi ha un bersaglio: un colpo dura un fotogramma, ogni mezzo secondo non si vedeva
+local function guarda_spari(s: any)
+    for _, a in s.agenti do
+        if a.bersaglio and not a.caduto and s.op.sparato and K.esiste(a.h) then
+            local ok, si = n("PED::IS_PED_SHOOTING", "h->b", a.h)
+            if ok and si == true then
+                a.tiro_t = 0
+                if not a.sparava then
+                    a.conti.spari += 1
+                end
+            end
+            a.sparava = ok and si == true
+        end
+    end
+end
+-- per il log: l'arma che ha in mano, col codice del gioco (0x5595784F = nessuna)
+local arma_b = buffer.create(16)
+local MANI_VUOTE = 0x5595784F
+local function scrivi_arma(a: any, quando: string): boolean -- true = di sicuro a mani vuote
+    buffer.fill(arma_b, 0, 0)
+    local ok, si = n("WEAPON::GET_CURRENT_PED_WEAPON", "h,buf,i32,b->b", a.h, arma_b, 0, false)
+    local oka, armato = n("WEAPON::IS_PED_ARMED", "h,i32->b", a.h, 6)
+    log(string.format("agente %d, %s: arma in mano %s, armato %s", a.posto + 2, quando,
+        if ok then string.format("0x%08X (%s)", buffer.readu32(arma_b, 0), tostring(si)) else "non letta", if oka then tostring(armato) else "non letto"))
+    local w = buffer.readu32(arma_b, 0)
+    return ok and oka and armato == false and (w == 0 or w == MANI_VUOTE)
+end
+-- a mani vuote quando comincia l'assalto: gli si mette in mano la migliore che ha; se non ne ha, prima gli si ridanno quelle di quando e' arrivato.
+-- Una volta sola per agente
+local function impugna(a: any)
+    local ok, w = n("WEAPON::GET_BEST_PED_WEAPON", "h,b,b->u32", a.h, false, false)
+    if ok and type(w) == "number" and w ~= 0 and w ~= MANI_VUOTE then
+        a.disarmato = nil
+        local fatto = n("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", a.h, w, true, 0, false, false, 4)
+        log(string.format("agente %d a mani vuote: gli metto in mano 0x%08X%s", a.posto + 2, w, if fatto then "" else ", rifiutato"))
+        a.arma_t = 2
+    elseif a.disarmato == 1 then
+        a.disarmato = 2 -- al prossimo giro si riprova
+        if K.annuncia then
+            K.annuncia("rinforzi", "WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED")
+        end
+        local dato = NpcDirector.give_loadout(a.h, NpcDirector.LOADOUTS.POLICE_OFFICER)
+        log(string.format("agente %d senza armi: ridate %s", a.posto + 2, if dato then "si" else "no"))
+    else
+        a.disarmato = nil
+        log(string.format("agente %d resta senza armi", a.posto + 2))
+    end
+end
+
+local function agente_passo(s: any, a: any, p: string, gang: { any }, dt: number)
     if a.caduto then
         return
     end
@@ -511,10 +777,12 @@ local function agente_passo(s: any, a: any, p: string, gang: { string }, dt: num
     end
     proteggi(a, dt)
     a.ordine += dt
-    a.spinta = math.max(0, a.spinta - dt)
+    a.su, a.tiro_t = (a.su or 0) + dt, (a.tiro_t or 0) + dt
+    a.riposo, a.ritenta = math.max(0, (a.riposo or 0) - dt), math.max(0, (a.ritenta or 0) - dt)
+    a.conti = a.conti or conti_nuovi()
     if combatte(a.h, p) then
         n("TASK::CLEAR_PED_TASKS", "h,b->", a.h, true)
-        a.bersaglio, a.ordine, a.spinta, a.segue = nil, 99, 0, nil
+        a.bersaglio, a.ordine, a.segue, a.via = nil, 99, nil, nil
         if not a.contro then
             a.contro = true
             log("un agente nostro ce l'aveva con te: fermato")
@@ -525,7 +793,7 @@ local function agente_passo(s: any, a: any, p: string, gang: { string }, dt: num
     for _, g in K.a_terra() do -- vivo ma fuori combattimento: non gli si spara
         if combatte(a.h, g) then
             n("TASK::CLEAR_PED_TASKS", "h,b->", a.h, true)
-            a.bersaglio, a.ordine, a.spinta, a.segue = nil, 99, 0, nil
+            a.bersaglio, a.ordine, a.segue, a.via = nil, 99, nil, nil
             break
         end
     end
@@ -535,77 +803,130 @@ local function agente_passo(s: any, a: any, p: string, gang: { string }, dt: num
     end
     a.fermo = if a.x and dist(x, y, a.x, a.y) < 0.4 then a.fermo + dt else 0
     a.x, a.y = x, y
-    -- si muovono con Jason (chiesto dall'utente il 27/12: prima andavano al covo per conto loro). Sparano solo ad assalto cominciato, a chi hanno a
-    -- tiro, restandogli vicino; se resta indietro uno dei due, smette e lo raggiunge
+    -- si muovono con Jason (chiesto dall'utente il 27/12: prima andavano al covo per conto loro). Sparano solo ad assalto cominciato, a chi
+    -- vedono, restandogli vicino; oltre LEGA smettono e lo raggiungono
     local dj = lontano_da(p, x, y)
     local okv, guida = n("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", p, false, false, false)
     local a_piedi_lui = okv and guida ~= true
-    -- fermo perche' sta sparando non e' bloccato: li' ci vuole il triplo
-    local spara = a.bersaglio ~= nil and dj <= LEGA and combatte(a.h, a.bersaglio)
-    a.sparando = if dj <= RIENTRO or not spara then 0 elseif a.fermo > 0 then (a.sparando or 0) + dt else math.max(0, (a.sparando or 0) - dt)
-    a.bloccato = if dj <= RIENTRO or spara then 0 elseif a.fermo > 0 then (a.bloccato or 0) + dt else math.max(0, (a.bloccato or 0) - dt)
+    if dj > LEGA then
+        a.rientra = true
+    elseif dj <= TORNATO then
+        a.rientra = false
+    end
+    -- bloccato = vuole raggiungerlo e non si muove. Chi combatte sta bene dov'e'
+    local spara = a.bersaglio ~= nil and dj <= LEGA and K.esiste(a.bersaglio) and combatte(a.h, a.bersaglio)
+    conta_passo(s, a, dj, dt, spara)
+    if s.op.sparato and not a.arma_detta then
+        a.arma_detta = true
+        a.disarmato = if scrivi_arma(a, "assalto cominciato") then 1 else nil
+    elseif a.disarmato then
+        impugna(a)
+    elseif a.arma_t then
+        a.arma_t -= dt
+        if a.arma_t <= 0 then
+            a.arma_t = nil
+            scrivi_arma(a, "dopo")
+        end
+    elseif spara and a.su >= 2 and not a.arma_detta2 then
+        a.arma_detta2 = true
+        scrivi_arma(a, "in combattimento")
+    end
+    a.bloccato = if dj <= RIPARTE or spara then 0 elseif a.fermo > 0 then (a.bloccato or 0) + dt else math.max(0, (a.bloccato or 0) - dt)
     local dislivello = math.abs(z - giro.z) -- caduto sotto o in un buco: in piano sembra accanto a Jason, e non puo' piu' morire
     a.perso = if dj <= 40 and dislivello <= 12 then 0 else (a.perso or 0) + dt
     if not a_piedi_lui then -- stanno fermi apposta
-        a.bloccato, a.perso, a.sparando = 0, 0, 0
+        a.bloccato, a.perso = 0, 0
+        if a.via then
+            a.via, a.impiccio, a.ordine = nil, 0, 99
+            n("TASK::CLEAR_PED_TASKS", "h,b->", a.h, true)
+        end
     end
-    if a_piedi_lui and (a.bloccato >= BLOCCATO or a.sparando >= BLOCCATO * 3 or a.perso >= PERSO) and riporta(s, a, x, y, if dislivello > 12 then math.max(dj, 40) else dj) then
-        a.bloccato, a.sparando, a.perso, a.fermo, a.spinta, a.x = 0, 0, 0, 0, 0, nil
-        a.bersaglio, a.segue, a.ordine = nil, nil, 99
+    if a.arrivato == nil or dj <= LASCIATI then -- la volante li ha lasciati lontano: subito da lui, appena si puo'
+        a.arrivato = dj <= LASCIATI
+    end
+    if a_piedi_lui and (not a.arrivato or a.bloccato >= BLOCCATO or a.perso >= PERSO)
+        and riporta(s, a, x, y, if dislivello > 12 then math.max(dj, 40) else dj, if a.arrivato then "bloccato" else "sceso lontano,") then
+        a.bloccato, a.perso, a.fermo, a.x = 0, 0, 0, nil
+        a.bersaglio, a.segue, a.ordine, a.via = nil, nil, 99, nil
         return
     end
-    local meglio, d = nil, TIRO
-    for _, h in if s.op.sparato then gang else {} do
-        if h ~= p and K.esiste(h) and not K.giu(h) then
-            local dh = lontano_da(h, x, y)
-            if h == a.bersaglio then
-                dh -= 8 -- non si cambia bersaglio per pochi metri
-            end
-            if dh < d then
-                meglio, d = h, dh
-            end
+    if a.via then -- si sta togliendo di mezzo
+        a.via -= dt
+        local su = in_auto(a.h)
+        if su and not a.sceso then -- quell'ordine vale "con qualunque mezzo"
+            a.sceso, a.via = true, 4
+            log("un agente e' salito su un veicolo per spostarsi: lo faccio scendere")
+            n("TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", a.h, 0, 0)
         end
-    end
-    if meglio == a.bersaglio then
-        d += 8
-    end
-    -- chi gli va dietro ma e' bloccato (un muro, una recinzione) spara da dov'e'
-    if meglio and a_piedi_lui and (dj > LEGA or (a.segue and dj > RIENTRO and a.fermo < 3) or a.spinta > 0) then
-        meglio = nil
-    end
-    if meglio and a.fermo >= 10 and d > 15 and dj > RIENTRO and a_piedi_lui then -- fermo da lontano, forse contro un muro: torna da Jason e riprova
-        a.fermo, a.spinta, meglio = 0, 4, nil
-    end
-    if meglio then
-        if meglio ~= a.bersaglio then
-            log(string.format("agente nostro contro un criminale a %.0f m, a %.0f m da te", d, dj))
-        elseif a.ordine < 5 then
+        if a.via > 0 and (su or a.sceso) then -- scende, poi torna alle regole di sempre
+            if su then
+                return
+            end
+        elseif a.via > 0 and dj <= LEGA and dist(x, y, a.via_x, a.via_y) > 1.2 then
             return
         end
+        a.via, a.ordine = nil, 99
+    end
+    if a_piedi_lui and dislivello <= PIANO and si_sposta(s, a, x, y, dj, dt) then
+        return
+    end
+    local v = a.bersaglio and a.viste and a.viste[a.bersaglio]
+    if v then -- si contano anche se in mezzo e' tornato da Jason
+        v.inutile = if v.visto_t <= 1 or a.tiro_t <= 1 then 0 else v.inutile + dt
+        if v.inutile >= INUTILE then -- c'e' un muro: un altro, o qualche secondo con Jason
+            v.salta, v.inutile = SALTA, 0
+        end
+    end
+    local meglio: string?, d: number, visto: boolean = nil, math.huge, false
+    if s.op.sparato and not (a_piedi_lui and dj > LEGA) then
+        meglio, d, visto = scegli(a, p, gang, x, y, dt)
+    end
+    if meglio and a_piedi_lui and a.rientra and a.fermo < 3 then -- chi gli va dietro ma e' bloccato (un muro, una recinzione) spara da dov'e'
+        meglio = nil
+    end
+    if meglio then
+        if meglio == a.bersaglio and (a.ordine < 3 or spara and (a.ordine < 15 or a.tiro_t < 15)) then -- l'ordine si ripete solo se non combatte piu', o non spara mai: ripeterlo lo interrompe
+            return
+        end
+        if meglio ~= a.bersaglio then
+            a.su = 0
+            a.conti.bersagli += 1
+            a.conti.ciechi += if visto then 0 else 1
+            if not a.primo then
+                a.primo = true
+                log(string.format("agente nostro contro un criminale a %.0f m, a %.0f m da te, %s", d, dj, if visto then "lo vede" else "non lo vede"))
+            end
+        end
         a.bersaglio, a.ordine, a.segue = meglio, 0, nil
-        n("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", a.h, meglio, 0, 16, 6000, 0)
+        n("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", a.h, meglio, 0, 16, 0, 0) -- 0 = come HotCoffee e npc_director; con 6000 sembra durare sei secondi
         return
     end
     if a.bersaglio then
         a.bersaglio, a.segue = nil, nil
         n("TASK::CLEAR_PED_TASKS", "h,b->", a.h, true)
     end
-    if not a_piedi_lui then -- Jason in auto: non gli si corre dietro. A operazione finita restano con lui, finche' non li manda via
+    local lui_fermo = s.jason.fermo_t >= 3
+    if not a_piedi_lui or lui_fermo and dj <= FERMI_ENTRO and dislivello <= PIANO then -- Jason in auto: non gli si corre dietro. Fermo: restano dove sono
         if a.segue then
             a.segue = nil
             n("TASK::CLEAR_PED_TASKS", "h,b->", a.h, true)
         end
         return
     end
-    -- si ripete se e' fermo lontano, o se il gioco gli ha tolto l'ordine e se ne va per conto suo; e se Jason ha cambiato corpo
-    if a.segue ~= p or (dj > RIENTRO and a.fermo >= 3 and a.ordine >= 3) or (dj > LEGA and a.ordine >= 5) then
+    if not a.segue and dislivello <= PIANO and dj <= (if lui_fermo then RIPARTE else 6) then -- gia' abbastanza vicino
+        return
+    end
+    -- di corsa solo se lui corre o se sono indietro; al passo quando l'hanno ripreso
+    local corre = if a.corre then dj > 8 or s.jason.vel > 2 else dj > TORNATO or s.jason.vel > 3
+    -- si ripete se cambia passo, se e' fermo lontano, o se il gioco gli ha tolto l'ordine e se ne va per conto suo; e se Jason ha cambiato corpo
+    if a.segue ~= p or corre ~= a.corre and a.ordine >= 2 or (dj > RIPARTE and a.fermo >= 3 and a.ordine >= 3) or (dj > LEGA and a.ordine >= 5) then
         if not a.segue and not a.detto then
             a.detto = true
             log(string.format("agente con te, da %.0f m", dj))
         end
-        a.segue, a.ordine, a.fermo = p, 0, 0
-        n("TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY", "h,h,v3,f32,i32,f32,b,b,b,b,b->", a.h, p, if a.posto == -1 then -2 else 2, -2.5, 0, 3.0, -1, 2.0,
-            true, false, false, false, false)
+        a.segue, a.ordine, a.fermo, a.corre = p, 0, 0, corre
+        n("TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY", "h,h,v3,f32,i32,f32,b,b,b,b,b->", a.h, p, if a.posto == -1 then -LATO else LATO, INDIETRO, 0,
+            if corre then 3.0 else 1.0, -1, 2.0, true, false, false, false, false)
     end
 end
 
@@ -652,7 +973,7 @@ local function chiedi_agente(s: any)
                     provata = true
                     log(SQUADRE[quale] .. ": poliziotto per il gioco: " .. (if okc then tostring(cop) else "non letto"))
                 end
-                table.insert(s.agenti, { h = h, posto = #s.agenti - 1, ordine = 99, spinta = 0, fermo = 0 })
+                table.insert(s.agenti, { h = h, posto = #s.agenti - 1, ordine = 99, fermo = 0 })
                 n("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true)
                 n("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", h, true) -- contro trenta criminali morivano subito: non si possono uccidere (utente, 27/12)
                 n("PED::SET_PED_CAN_RAGDOLL", "h,b->", h, false)
@@ -703,6 +1024,8 @@ local function pronti(s: any)
             -- 27/12). Seguono e sparano solo per ordine nostro
             n("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", a.h, true)
             n("PED::SET_PED_COMBAT_ATTRIBUTES", "h,i32,b->", a.h, 7, true)
+            local ok, modo = n("PED::GET_PED_COMBAT_MOVEMENT", "h->i32", a.h) -- resta quello del gioco (2): con 1 non sparavano quasi mai (30/12)
+            log("modo di combattere: " .. (if ok then tostring(modo) else "non letto"))
         end
     end
     fase(s, "assalto")
@@ -992,9 +1315,18 @@ function FASI.guida(s: any, g: any, dt: number)
     s.x, s.y = x, y
     n("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", x, y, z)
     local autista = s.agenti[1]
-    if d < 25 or s.fermo >= 12 or s.t > 90 or not K.esiste(autista.h) or K.morto(autista.h) then
+    -- il 30/12 ha girato 90 secondi e li ha lasciati a 293 m, a scontro finito
+    if not s.meno or d < s.meno - 15 then
+        s.meno, s.perde = d, 0
+    else
+        s.perde += passati
+    end
+    local tardi = if s.perde >= 14 then "non si avvicina"
+        elseif s.op.sparato and s.t >= 12 and dist(x, y, g.x, g.y) > 80 then "assalto cominciato e sono lontani"
+        elseif s.t > 45 then "tempo scaduto" else nil
+    if d < 25 or s.fermo >= 12 or tardi or not K.esiste(autista.h) or K.morto(autista.h) then
         log(string.format("scendono a %.0f m dal covo (%s, %.0f s di strada)", dist(x, y, s.op.covo.x, s.op.covo.y),
-            if d < 25 then "arrivati" elseif s.fermo >= 12 then "auto ferma" else "tempo scaduto o autista a terra", s.t))
+            if d < 25 then "arrivati" elseif s.fermo >= 12 then "auto ferma" else tardi or "autista a terra", s.t))
         for _, a in s.agenti do
             if K.esiste(a.h) and not K.morto(a.h) then
                 n("TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", a.h, 0, 0)
@@ -1031,7 +1363,57 @@ function FASI.scende(s: any, _g: any, dt: number)
     pronti(s)
 end
 
+-- oltre alla gang dell'elenco: chi combatte contro Jason li' vicino (K.estraneo: una persona, non un poliziotto e non dei nostri). Non conta per il covo
+-- Solo se e' armato o spara: uno preso a pugni per strada non va colpito
+local function minaccia(s: any, h: string): boolean
+    s.armati = s.armati or {}
+    if not s.armati[h] then
+        local _, armato = n("WEAPON::IS_PED_ARMED", "h,i32->b", h, 6)
+        local _, spara = false, false
+        if armato ~= true then
+            _, spara = n("PED::IS_PED_SHOOTING", "h->b", h)
+        end
+        s.armati[h] = armato == true or spara == true or nil
+    end
+    return s.armati[h] == true
+end
+local function altri_nemici(s: any, g: any): { string }
+    local l = {}
+    -- a covo ripulito ancora un minuto, finche' Jason e' li': qualcuno puo' sparargli ancora
+    if not s.op.sparato or not K.estraneo or s.finita and ((s.finita_t or 0) > 60 or dist(g.x, g.y, s.op.covo.x, s.op.covo.y) > 120) then
+        return l
+    end
+    local gia: { [string]: boolean } = { [g.p] = true }
+    for _, h in s.gang do
+        gia[h] = true
+    end
+    for _, h in K.vicini(g.p) do
+        if not gia[h] and combatte(h, g.p) and lontano_da(h, g.x, g.y) <= TIRO and not K.morto(h) and K.estraneo(h) and minaccia(s, h) then
+            table.insert(l, h)
+        end
+    end
+    return l
+end
+-- la gang di s.gang e gli altri, senza doppioni; di quelli fuori elenco che contano per il covo, solo chi e' una minaccia
+local function tutti_i_nemici(s: any): { string }
+    local l, gia = {}, {}
+    local strani = s.op.strani or {}
+    for _, h in s.gang do
+        if not strani[h] or K.esiste(h) and minaccia(s, h) then -- s.gang puo' essere vecchia di un secondo e mezzo
+            gia[h] = true
+            table.insert(l, h)
+        end
+    end
+    for _, h in s.altri or {} do
+        if not gia[h] then
+            table.insert(l, h)
+        end
+    end
+    return l
+end
+
 function FASI.assalto(s: any, g: any, dt: number)
+    guarda_spari(s)
     s.ritmo -= dt
     if s.ritmo > 0 then
         return
@@ -1040,11 +1422,16 @@ function FASI.assalto(s: any, g: any, dt: number)
     s.lista_t = (s.lista_t or 0) - 0.5
     if s.lista_t <= 0 or not s.gang then
         s.lista_t = 1.5
-        s.gang = K.criminali(g.p, s.op.covo)
+        s.gang, s.altri_ora = K.criminali(g.p, s.op.covo), true
+    elseif s.altri_ora then -- mezzo secondo dopo: mai due letture dei vicini nello stesso giro
+        s.altri_ora = nil
+        s.altri = altri_nemici(s, g)
     end
-    traccia(s)
+    s.finita_t = if s.finita then (s.finita_t or 0) + 0.5 else 0
+    passo_di_jason(s, 0.5)
+    local gang = if s.op.sparato then in_piedi(tutti_i_nemici(s), g.p) else {}
     for _, a in s.agenti do
-        agente_passo(s, a, g.p, s.gang, 0.5)
+        agente_passo(s, a, g.p, gang, 0.5)
     end
 end
 
@@ -1145,6 +1532,7 @@ end
 
 -- a ogni tick, con gli agenti a terra
 local function punta(s: any, g: any, dt: number)
+    s.mirato = nil
     if s.finita and not s.spiegato and s.fase == "assalto" and vivi(s) > 0 then
         s.fin_t = (s.fin_t or 0) + dt
         if s.fin_t >= 8 then -- dopo l'avviso del covo ripulito
@@ -1167,6 +1555,7 @@ local function punta(s: any, g: any, dt: number)
         return
     end
     if certo then
+        s.mirato = a -- non lo si sposta mentre lo punta (si_sposta)
         if not fermi then
             local l = {}
             for _, nome in FERMI do
@@ -1513,6 +1902,11 @@ function M.passo(p: string, op: any, x: number, y: number, z: number, dt: number
     s = sq
     if s then
         s.t += dt
+        s.orme_t = (s.orme_t or 0) - dt
+        if s.orme_t <= 0 and s.fase ~= "congedo" then -- fin dalla chiamata: chi scende lontano riparte da uno di questi passi
+            s.orme_t = 0.5
+            traccia(s)
+        end
         punta(s, giro, dt)
         FASI[s.fase](s, giro, dt)
         s = sq

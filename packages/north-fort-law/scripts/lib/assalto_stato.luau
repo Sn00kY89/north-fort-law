@@ -37,6 +37,9 @@
 --   psu   = secondi                    D.prom.su: quanto Jason ha aspettato Hargrove al posto senza vederlo (assalto_promozioni)
 --   pda   = ora di gioco                D.prom.dal: promosso, ma Hargrove non l'ha ancora detto; da qui si contano le ore (assalto_promozioni)
 --   vst   = covo                       D.vista: nell'assalto a quel covo si e' vista refurtiva sua, e non e' ancora consegnata: "Niente da consegnare" avvisa
+--   gir   = numero,numero,...            D.giro = { [nome del covo] = true }: ripuliti o trovati vuoti in questo giro (assalto_incarichi manda prima negli altri). Il
+--                                      numero e' il posto nell'elenco COVI di assalto.luau: l'ordine di quell'elenco non si cambia piu'. Manca =
+--                                      partita di prima, o non ci stava: si ricostruisce (semina)
 --   chat  = non letti|id:giorno:minuti:covo:soldi,...|id:covo:soldi,... (:soldi solo se c'e')
 --           D.chat (arrivati), D.chat_nuovi, D.chat_coda (non ancora arrivati). Solo il codice, mai il testo.
 local M = {}
@@ -54,6 +57,7 @@ local rifiuto: string? = nil
 local muto: string? = nil -- ultimo motivo per cui la partita non risponde
 local COPIA = "assalto_prima_intro" -- i dati dello script com'erano prima delle chiavi nuove, copiati una volta sola
 M.CHAT_MAX = 40
+M.covi = {} -- l'elenco COVI, lo mette assalto.luau
 -- le fasi dell'introduzione, in ordine; una che non e' qui non si riconosce al caricamento
 M.FASI = { "attesa", "contatto", "incontro", "auto", "registra", "riposo", "base", "prova", "consegna", "attivo" }
 local intro_pronta = false
@@ -136,6 +140,77 @@ local function leggi_chat(d: any, s: string)
     d.chat_nuovi = math.min(tonumber(nuovi) :: number, #d.chat)
 end
 
+---------------------------------------------------------------- il giro dei covi
+
+local function del_gioco(): { [string]: boolean }
+    local t = {}
+    for _, c in M.covi do
+        t[c.nome] = true
+    end
+    return t
+end
+-- fatti tutti: si ricomincia, tenendo solo l'ultimo
+local function chiudi_giro(D: any, ultimo: string?)
+    for _, c in M.covi do
+        if not D.giro[c.nome] then
+            return
+        end
+    end
+    ultimo = ultimo or D.inc.ultimi[#D.inc.ultimi]
+    D.giro = if ultimo and D.giro[ultimo] then { [ultimo] = true } else {}
+    log("giro dei covi finito: si ricomincia")
+end
+-- un covo ripulito, ordinato o scelto dall'elenco. Quelli scoperti dal giocatore no
+function M.nel_giro(D: any, nome: string)
+    if del_gioco()[nome] then
+        D.giro[nome] = true
+        chiudi_giro(D, nome)
+    end
+end
+-- partite di prima della chiave gir: quello che si sa. I covi chiusi, gli ultimi e quelli degli ordini nella chat; non quello ordinato adesso
+local function semina(D: any)
+    local mio, si = del_gioco(), {}
+    for nome, v in D.fatti do
+        if v.come == "ripulito" then
+            si[nome] = true
+        end
+    end
+    local fatto = si[D.inc.covo or ""]
+    for _, nome in D.inc.ultimi do
+        si[nome] = true
+    end
+    for _, v in D.chat do
+        if v.covo and string.sub(v.id, 1, 4) == "ord_" then
+            si[v.covo] = true
+        end
+    end
+    if D.inc.covo and not fatto then
+        si[D.inc.covo] = nil
+    end
+    local n = 0
+    for nome in si do
+        if mio[nome] then
+            D.giro[nome] = true
+        end
+    end
+    for _ in D.giro do
+        n += 1
+    end
+    if n > 0 then
+        log("giro dei covi: " .. n .. " gia' fatti, da quello che si ricorda")
+    end
+    chiudi_giro(D)
+end
+local function scrivi_giro(D: any): string
+    local l = {}
+    for i, c in M.covi do
+        if D.giro[c.nome] then
+            table.insert(l, tostring(i))
+        end
+    end
+    return table.concat(l, ",")
+end
+
 local function testa(D: any): string -- tutto tranne la chat
     local p, f = pezzi(D.pagato), {}
     for nome, v in D.fatti do
@@ -161,7 +236,7 @@ local function testa(D: any): string -- tutto tranne la chat
         table.insert(visti, cifra(id))
     end
     table.sort(visti)
-    local nuovo = string.format("%s;intro=%s:%s:%s:%s:%s:%s%s;inc=%s:%s:%s:%s;baule=%s;opv=%s;cons=%s;busta=%s:%s;ripr=%s;dub=%s;fot=%s;avz=%s;obv=%s;quo=%s;rin=%s;mni=%s;vop=%s;ser=%s;cred=%s;las=%s;pos=%s;vec=%s;prv=%s;prm=%s:%s:%s;psu=%s;ctr=%s:%s:%s;pda=%s;vst=%s;chat=", vecchio,
+    local nuovo = string.format("%s;intro=%s:%s:%s:%s:%s:%s%s;inc=%s:%s:%s:%s;baule=%s;opv=%s;cons=%s;busta=%s:%s;ripr=%s;dub=%s;fot=%s;avz=%s;obv=%s;quo=%s;rin=%s;mni=%s;vop=%s;ser=%s;cred=%s;las=%s;pos=%s;vec=%s;prv=%s;prm=%s:%s:%s;psu=%s;ctr=%s:%s:%s;pda=%s;vst=%s%s;chat=", vecchio,
         cifra(i.fase), numero(i.rif), numero(i.msg), numero(i.reg0), numero(i.guidata), numero(i.vet), riposo,
         cifra(c.stato), cifra(c.covo or ""), cifra(c.testo or ""), table.concat(ultimi, "|"),
         table.concat(pezzi(D.baule), ","), numero(D.opv),
@@ -173,13 +248,13 @@ local function testa(D: any): string -- tutto tranne la chat
         table.concat(pezzi(D.lasciati or {}), ","), cifra(D.posto or ""),
         if D.vecchi == nil then "" elseif next(D.vecchi) then table.concat(pezzi(D.vecchi), ",") else "-",
         numero(D.prom.vis), numero(D.prom.g), numero(D.prom.gr), numero(D.prom.att), numero(D.prom.su),
-        numero(D.prom.fuori), numero(D.prom.avv), numero(D.prom.ult), numero(D.prom.dal), cifra(D.vista or ""))
+        numero(D.prom.fuori), numero(D.prom.avv), numero(D.prom.ult), numero(D.prom.dal), cifra(D.vista or ""), if D.giro then ";gir=" .. scrivi_giro(D) else "")
     return nuovo
 end
 -- Se non ci sta tutto, il gioco non salverebbe niente: si lascia fuori prima quello che conta meno. I messaggi vecchi li toglie gia' scrivi_chat.
--- Poi, in ordine: la roba pagata forse ancora nel taxi (si rilegge da li'), i covi chiusi da piu' tempo (si riaprono), i conti sulla borsa.
+-- Poi, in ordine: la roba pagata forse ancora nel taxi (si rilegge da li'), i covi chiusi da piu' tempo (si riaprono), il giro (si ricostruisce), i conti sulla borsa.
 -- Mai: grado, soldi da ricevere, roba nel baule, fase, ordine, operazione. In memoria resta tutto
-local TAGLI = { "dubbi", "minimi", "pagato", "ripresi", "lasciati", "avanzo" }
+local TAGLI = { "giro", "dubbi", "minimi", "pagato", "ripresi", "lasciati", "avanzo" }
 local tagliato = ""
 function M.scrivi(D: any): string
     local posto = MAX - #";fine=1" - 4 - #scrivi_coda(D)
@@ -218,7 +293,7 @@ function M.scrivi(D: any): string
                 break
             end
             if next(D[k] or {}) then
-                E[k] = {}
+                E[k] = if k == "giro" then nil else {}
                 table.insert(via, k)
                 nuovo = testa(E)
             end
@@ -288,6 +363,15 @@ function M.leggi(s: string): any?
     local detto, avvisato, frase = string.match(v.ctr or "", "^(1?):(1?):([1-4]?)$")
     d.prom = { g = tonumber(pg or ""), gr = tonumber(pgr or ""), att = tonumber(patt or ""), su = tonumber(v.psu or ""), vis = tonumber(v.prv or ""),
         fuori = tonumber(detto or ""), avv = tonumber(avvisato or ""), ult = tonumber(frase or ""), dal = tonumber(v.pda or "") }
+    if v.gir then
+        d.giro = {}
+        for i in string.gmatch(v.gir, "%d+") do
+            local c = M.covi[tonumber(i) :: number]
+            if c then
+                d.giro[c.nome] = true
+            end
+        end
+    end
     d.vista = if (v.vst or "") ~= "" then decifra(v.vst) else nil
     d.vecchi = if (v.vec or "") ~= "" then leggi_pezzi(v.vec) else nil
     local pct_c, tetto, dato, chiusa, di = string.match(v.cons or "", "^(%d+):(%d+):(%d+):(1?):([^:]*)$")
@@ -363,6 +447,10 @@ function M.migra(D: any)
     end
     D.busta = math.min(D.busta or 0, D.da_pagare)
     D.chat, D.chat_coda, D.chat_nuovi = D.chat or {}, D.chat_coda or {}, D.chat_nuovi or 0
+    if type(D.giro) ~= "table" then
+        D.giro = {}
+        semina(D)
+    end
 end
 
 -- "Ricomincia da zero": prima una copia di tutto, poi si azzera quello che riguarda la partita. Senza copia non si tocca niente.
@@ -382,6 +470,7 @@ function M.azzera(D: any): boolean
     D.intro, D.inc, D.baule, D.opv, D.chat, D.chat_coda, D.chat_nuovi = { fase = "attesa" }, nil, nil, nil, nil, nil, nil
     D.cons, D.busta, D.busta_da, D.ripresi, D.dubbi, D.foto, D.avanzo, D.visti, D.quota, D.rinuncia, D.minimi = nil, 0, nil, {}, {}, nil, {}, {}, nil, nil, {}
     D.cred, D.lasciati, D.posto, D.vecchi, D.prom, D.vista = nil, {}, nil, {}, nil, nil
+    D.giro = {}
     M.migra(D)
     return true
 end
@@ -450,6 +539,7 @@ function M.passo(D: any): boolean
             D.intro, D.inc, D.baule, D.opv, D.chat, D.chat_coda, D.chat_nuovi = nil, nil, nil, nil, nil, nil, nil
             D.cons, D.busta, D.busta_da, D.ripresi, D.dubbi, D.foto, D.avanzo, D.visti, D.quota, D.rinuncia, D.minimi = nil, 0, nil, {}, {}, nil, {}, {}, nil, nil, {}
             D.cred, D.lasciati, D.posto, D.vecchi, D.prom, D.vista = nil, {}, nil, {}, nil, nil
+            D.giro = {}
             if a_meta then
                 D.intro = { fase = "attesa" }
             end
@@ -471,7 +561,19 @@ function M.passo(D: any): boolean
     D.intro, D.inc, D.baule, D.opv, D.chat, D.chat_coda, D.chat_nuovi = d.intro, d.inc, d.baule, d.opv, d.chat, d.chat_coda, d.chat_nuovi
     D.cons, D.busta, D.busta_da, D.ripresi, D.dubbi, D.foto, D.avanzo, D.visti, D.quota, D.rinuncia, D.minimi = d.cons, d.busta, d.busta_da, d.ripresi, d.dubbi, d.foto, d.avanzo, d.visti, d.quota, d.rinuncia, d.minimi
     D.cred, D.lasciati, D.posto, D.vecchi, D.prom, D.vista = d.cred, d.lasciati, d.posto, d.vecchi, d.prom, d.vista
+    local prima = if type(D.giro) == "table" then D.giro else {}
+    D.giro = d.giro
     M.migra(D)
+    if not d.giro then -- partita senza la chiave: vale anche quello che ricorda lo script. Da adesso sta nella partita
+        local mio = del_gioco()
+        for nome, si in prima do
+            if si and mio[nome] then
+                D.giro[nome] = true
+            end
+        end
+        chiudi_giro(D)
+        metti(D)
+    end
     log(string.format("salvataggio %d: %d operazioni, $%d da ricevere%s", gen, D.ops, D.da_pagare,
         if D.op then ", operazione aperta" else ""))
     return true

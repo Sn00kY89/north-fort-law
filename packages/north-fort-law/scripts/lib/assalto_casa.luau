@@ -1,11 +1,11 @@
 --!strict
--- The base as a home: the people around leave you alone, and the workshop is free to drive in.
+-- The base as a home: the people around leave you alone, the trailer's front door is unlocked, and the workshop is free to drive in.
 --   Neighbours: near the locker, and never during a fight at a hideout, you are not a trespasser nor a suspect, and the
 --   people around do not react on their own; whoever attacks you anyway is stopped. All of it is undone when you leave.
 local M = {}
 local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 
-local DENTRO, FUORI = 25, 35 -- metri dallo spogliatoio o dal taxi, il piu' vicino
+local DENTRO, FUORI = 25, 35 -- metri dallo spogliatoio (la roulotte) o dalla Paradise Taxi, il piu' vicino
 
 local TRANQUILLI = {
     { "PED::_SET_ROBBERY_IGNORES_PED", "furto" },
@@ -123,10 +123,13 @@ local function ferma_chi_attacca(p: string)
     end
 end
 
--- il punto della base piu' vicino a te: spogliatoio e taxi possono stare in posti diversi
+-- il punto piu' vicino a te tra i due dove sei di casa: la roulotte e la Paradise Taxi. Qui la gente e' tranquilla da quando Jason e' socio, anche prima
+-- della prima consegna (chiesto dall'utente, 30/12)
+local ROULOTTE = { x = -2677, y = 590 } -- anche prima che ci sia l'armadietto
 local function punto_base(px: number, py: number): (any, number)
+    local socio = K.socio()
     local C, d = nil, math.huge
-    for _, q in { K.D.spogliatoio or false, K.taxi() or false } :: { any } do
+    for _, q in { K.D.spogliatoio or false, socio and ROULOTTE, socio and K.paradise } :: { any } do
         local dq = if q then lontano(px, py, q.x, q.y) else math.huge
         if dq < d then
             C, d = q, dq
@@ -134,6 +137,60 @@ local function punto_base(px: number, py: number): (any, number)
     end
     return C, d
 end
+
+---------------------------------------------------------------- la porta della roulotte
+
+-- Quella di casa e' chiusa a chiave: finche' Jason e' vicino si tiene sbloccata, poi torna al gioco. Provata il 23/12 e il 30/12, sempre al primo colpo.
+-- Se non si apre pazienza: la puo' forzare lui, come prima
+local PORTA = { x = -2675.51, y = 582.17, z = 3.02 }
+local APRI, RIDAI, RIDAI_MISSIONE = 45, 60, 10 -- metri; in missione torna al gioco gia' da qui, ma non con Jason dentro
+local porta: any = {} -- { id = quella chiesta, prove, dopo, detto }
+local tempo_porta = 0
+
+local function rendi_porta()
+    if porta.id then
+        n("OBJECT::_CLEAR_DOOR_FLAGS_REQUEST", "u64,b->", porta.id, true)
+        K.log("roulotte: porta ridata al gioco")
+    end
+    porta = {}
+end
+-- una volta al secondo
+local function porta_passo(px: number, py: number, missione: boolean)
+    tempo_porta += 1
+    local d = lontano(px, py, PORTA.x, PORTA.y)
+    if d > (if missione then RIDAI_MISSIONE else RIDAI) or not K.D.spogliatoio then
+        if porta.id or porta.prove then
+            rendi_porta()
+        end
+        return
+    elseif d > APRI or missione or tempo_porta < (porta.dopo or 0) or (porta.prove or 0) >= 5 then
+        return
+    end
+    local ok, id = n("VISE::_DOOR_FIND_NEAREST", "f32,f32,f32,f32->u64", PORTA.x, PORTA.y, PORTA.z, 1.5)
+    if not ok or type(id) ~= "string" or not string.find(id, "[1-9A-Fa-f]", 3) or not si("OBJECT::_HAS_DOOR_BEEN_REGISTERED", "u64->b", id) then
+        return
+    end
+    local okc, chiusa = n("OBJECT::_IS_LOCKED_DOOR", "u64->b", id)
+    if not okc or type(chiusa) ~= "boolean" then -- non si sa
+        porta.dopo = tempo_porta + 3
+        return
+    elseif not chiusa then
+        if porta.id and porta.detto ~= "aperta" then
+            porta.detto = "aperta"
+            K.log("roulotte: porta aperta")
+        end
+        porta.prove = nil
+        porta.dopo = tempo_porta + 3 -- il gioco la puo' richiudere: si riguarda
+        return
+    end
+    porta.id, porta.prove, porta.dopo = id, (porta.prove or 0) + 1, tempo_porta + 2
+    local fatto = Nativi.severa("OBJECT::_REQUEST_SET_DOOR_FLAGS", "u64,b,i32,i32,i32->", id, true, 1, 0, 0)
+    if porta.prove == 1 or porta.prove == 5 then
+        K.log("roulotte: porta chiusa a chiave, sblocco chiesto " .. porta.prove .. (if fatto then "" else ", RIFIUTATO"))
+    end
+end
+
+---------------------------------------------------------------- vicini, a ogni giro
 
 -- 4 volte al secondo; leggi = e' il turno della lettura di chi c'e' attorno
 local function vicini_passo(p: string, px: number, py: number, calma: boolean, leggi: boolean)
@@ -507,6 +564,9 @@ function M.passo(p: string, px: number, py: number, dt: number, calma: boolean, 
     sec = 0
     quarto = (quarto + 1) % 4 -- officina e lettura dei vicini una volta al secondo, in momenti diversi
     vicini_passo(p, px, py, calma, quarto == 0)
+    if quarto == 2 then
+        porta_passo(px, py, missione)
+    end
     if quarto == 1 then
         officina_passo(p, px, py, missione)
     elseif not missione and K.taxi() and K.calmo() and K.libero() then
@@ -525,6 +585,7 @@ function M.scorda()
     lascia_presi()
     cancello(false)
     off = {}
+    rendi_porta()
     if chi then
         esci_di_casa()
     end
@@ -534,6 +595,7 @@ function M.via()
     molla_tutti()
     lascia_presi()
     cancello(false)
+    rendi_porta()
     if chi then
         esci_di_casa()
     end

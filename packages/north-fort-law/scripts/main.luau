@@ -1,9 +1,9 @@
--- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.6.1.
--- Raid the game's gang hideouts with the police on your side. The base is the Paradise Taxi workshop: put on the gear at the locker room,
--- clear the hideout Lieutenant Hargrove orders in the phone app, take the illegal goods and hand them in at the workshop's chest. At midnight
--- the police collect them, and your share waits in cash in the safe. How to install and use it: README.md.
+-- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.7.0.
+-- Raid the game's gang hideouts with the police on your side. Put on the gear in the trailer in Balsero, clear the hideout
+-- Lieutenant Hargrove orders in the phone app, take the illegal goods and hand them in at the Paradise Taxi workshop. At midnight the police
+-- collect them, and your share waits in cash in the trailer's safe. How to install and use it: README.md.
 
-local VERSIONE = "0.6.1"
+local VERSIONE = "0.7.0"
 -- decide solo come parte un giocatore nuovo: true = con la storia, niente app e nessun covo finche' Hargrove non gli scrive (deciso dall'utente, 28/12);
 -- false = con l'app e tutti i covi, come nella 0.5.0: serve solo ai controlli
 local INTRO_PRONTA = true
@@ -44,6 +44,7 @@ local NATIVE_KIT_IN_COLLECTION = "0x702229C7017811F7" -- i32,u64->b: come Leonid
 -- (GTAVIMap di jeanropke, data/gtavi/native-criminal-compounds.json e native-operation-regions.json);
 -- il quartiere e' il piu' vicino tra i luoghi di Kerosene. r = raggio dell'edificio in metri dove la gang riempie anche le strade (senza, 120). Altri covi si aggiungono dal menu F4.
 -- contea = "dentro" o "fuori" da Vice-Dale, dove vale il distintivo di Hargrove. Quelli scoperti dal giocatore non ce l'hanno: non si sa
+-- NON CAMBIARE L'ORDINE, e aggiungere solo in fondo: nella partita il giro dei covi e' scritto col numero del posto (gir, assalto_stato.luau)
 local COVI = {
     { nome = "Criminali - Salton", contea = "dentro", gang = "Criminali", x = -1434.4, y = -1343.8, z = 2.9 },
     { nome = "Criminali - Rialto Islands", contea = "dentro", gang = "Criminali", x = 489.2, y = 1212.5, z = 3.0 },
@@ -91,22 +92,23 @@ local COVI = {
 
 
 -- refurtiva: oggetti illegali del gioco (catalogo di Kerosene) e il loro valore in dollari per pezzo
--- (Purple Drank 2344AD8C = 150: valore del gioco, misurato sulla borsa il 2026-12-22; gli altri sono stime)
+-- (valore del gioco per pezzo; gli stupefacenti del 22/12 valevano tre quarti di oggi: cocaina 1200, Purple Drank 150)
 -- Quello che sta nei borsoni (elenco di GarageDevBuild, TRUNK_COMMODITIES) e il resto di "Contraband & Cash".
--- Pagati cosi' nel gioco: banconote segnate T5 180, cocaina 1200, Purple Drank 150, gioielli preziosi 210. Da GarageDevBuild,
--- non confermati: cristalli 830, gioielli 90. Gli altri sono stime.
--- prezzi visti in gioco: pillole 1.050, ecstasy 1.300 (6 = 7.800, foto dell'utente, 28/12), erba 600 (2 = 1.200, foto, 28/12), funghetti 600 (3 = 1.800, foto, 29/12), anabolizzanti 900 e gioielli 90 (foto, 28/12), gioielli preziosi 210, purple drank 150; gli altri sono stime
+-- Regola trovata il 30/12 coi prezzi base dei dati del gioco (raccolta pubblica gta6-runtime-hashes, commodities.tsv): droghe 10%, gioielli 35%, banconote
+-- segnate 18%. Torna con tutte le foto dell'utente (prezzi visti), anche con 14 banconote miste = 6.300. Contanti, oro, champagne e acido in bustina non hanno
+-- un prezzo base: vale il prezzo di vendita dei dati, non provato in gioco. Piu' indietro nella storia il gioco paga meno (cocaina 400, poi 1.200).
+-- prezzi visti in gioco: pillole 1.050, ecstasy 1.300 (6 = 7.800, foto dell'utente, 28/12), erba 600 (2 = 1.200, foto, 28/12), funghetti 600 (3 = 1.800, foto, 29/12), anabolizzanti 900 e gioielli 90 (foto, 28/12), gioielli preziosi 210 (8 = 1.680, foto, 29/12), cocaina 1.600 (6 = 9.600, foto, 29/12), purple drank 200 (2 = 400, foto, 25/12)
 local REFURTIVA = {
-    [0x1447376B] = 150, [0xAFE9DBAA] = 60, [0xB86E6A13] = 900, [0x0C464432] = 5000, [0x1E04E7AF] = 5000,
-    [0xB09043FB] = 120, [0xCD1039BD] = 100, [0x700874C8] = 2500, [0x661B9048] = 2000, [0xE60D02F5] = 1200,
-    [0x446B2FFD] = 830, [0xED5FEE9F] = 1300, [0xB6FB86ED] = 3000, [0xC4068DE5] = 600, [0x0E75D177] = 120,
-    [0x20B875FC] = 90, [0x38AA25DF] = 60, [0x4D394EFD] = 150, [0xFAEF2A6A] = 180, [0xF7E34C21] = 150,
+    [0x1447376B] = 750, [0xAFE9DBAA] = 20, [0xB86E6A13] = 900, [0x0C464432] = 10000, [0x1E04E7AF] = 10000,
+    [0xB09043FB] = 300, [0xCD1039BD] = 250, [0x700874C8] = 400, [0x661B9048] = 200, [0xE60D02F5] = 1600,
+    [0x446B2FFD] = 1100, [0xED5FEE9F] = 1300, [0xB6FB86ED] = 250, [0xC4068DE5] = 800, [0x0E75D177] = 900,
+    [0x20B875FC] = 3600, [0x38AA25DF] = 1800, [0x4D394EFD] = 360, [0xFAEF2A6A] = 180, [0xF7E34C21] = 80,
     [0x8F9D8CFA] = 1050, -- sacchi di pillole: 6 valgono $6.300 nel gioco (foto dell'utente, 2026-12-27; prima una stima, 100)
-    [0x2344AD8C] = 150, [0xF60E30DB] = 500, [0xD298FD10] = 1000,
+    [0x2344AD8C] = 200, [0xF60E30DB] = 25, [0xD298FD10] = 1200,
     [0xBEFB879F] = 600, -- erba: 2 valgono $1.200 nel gioco (foto dell'utente, 2026-12-28; prima una stima, 250)
     [0x849EFA14] = 600, -- funghetti: 3 valgono $1.800 nel gioco (foto dell'utente, 2026-12-29; prima una stima, 120)
     [0xF0C21B48] = 210, -- gioielli preziosi: 12 valgono $2.520 nel gioco (visto il 2026-12-23)
-    [0x961EDE90] = 90, [0xC7E59BAC] = 90, [0xB705AF17] = 210, [0x8F07F1C7] = 30, -- altri gioielli, gemme, imitazioni
+    [0x961EDE90] = 90, [0xC7E59BAC] = 1050, [0xB705AF17] = 210, [0x8F07F1C7] = 50, -- altri gioielli, gemme, imitazioni
 }
 -- quanti pezzi di un oggetto ha il giocatore: INVENTORY_ITEM_COUNT_WITH_ITEMID, per id perche' VISE non ne ha il nome.
 -- Verificata in gioco il 2026-12-22. NON usare _INVENTORY_GET_ITEM_QUANTITY_IN_PATHSET: con un contenitore che il gioco
@@ -140,7 +142,9 @@ do
         "ENTITY::_DELETE_ENTITY_DEFERRED", "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "PATH::GET_SAFE_COORD_FOR_PED",
         "PED::SET_PED_INTO_VEHICLE", "PED::_WARP_PED_OUT_OF_VEHICLE", "VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE",
         "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "TASK::TASK_ENTER_VEHICLE", "TASK::TASK_LEAVE_ANY_VEHICLE", "TASK::TASK_COMBAT_PED", "TASK::TASK_GO_TO_COORD_ANY_MEANS",
-        "ENTITY::ATTACH_ENTITY_TO_ENTITY", "PED::GET_PED_BONE_INDEX", "INTERIOR::GET_INTERIOR_FROM_ENTITY", "INTERIOR::IS_VALID_INTERIOR" } do
+        "ENTITY::ATTACH_ENTITY_TO_ENTITY", "PED::GET_PED_BONE_INDEX", "INTERIOR::GET_INTERIOR_FROM_ENTITY", "INTERIOR::IS_VALID_INTERIOR",
+        "ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY", "PED::GET_PED_COMBAT_MOVEMENT", "WEAPON::GET_CURRENT_PED_WEAPON",
+        "WEAPON::GET_BEST_PED_WEAPON", "WEAPON::SET_CURRENT_PED_WEAPON", "WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED" } do
         DELICATE[nome] = true
     end
     Cassone.annuncia = function(chi: string, nome: string)
@@ -309,12 +313,15 @@ end
 
 local function segna(c: any, come: string)
     D.fatti[c.nome] = { g = D.giorni, come = come }
+    Stato.nel_giro(D, c.nome) -- anche vuoto: se no, un covo sempre vuoto tornerebbe prima di tutti gli altri
+    Stato.tieni(D) -- subito anche nella partita
     vise.storage.set("assalto", D)
     log("covo " .. c.nome .. ": " .. come)
 end
 for _, c in COVI do
     c.tipo = D.tipi[c.nome]
 end
+Stato.covi = COVI
 Stato.migra(D)
 local function salva(): boolean
     Stato.tieni(D)
@@ -979,7 +986,7 @@ end
 -- si paga solo la refurtiva di un'operazione riuscita (covo ripulito), raccolta dopo l'inizio dell'operazione.
 -- L'operazione resta aperta: puoi tornare con altri borsoni finche' non la concludi tu (app, menu o nuova operazione).
 local partita_passo: () -> () -- definita sotto
--- la base e' una sola, la Paradise Taxi (deciso dall'utente, 28/12): spogliatoio, Impaler e cassaforte sono nell'officina
+-- due posti fissi (deciso dall'utente, 30/12): tenuta e paga nella roulotte, consegna nell'Impaler in officina
 local function dove(chiave: string): string -- i testi che dicono dove portare la refurtiva
     return T(chiave, T("dove_taxi"))
 end
@@ -1241,6 +1248,7 @@ local GANG_MODELS = {
     "g_m_m_polillanegra_00", "g_m_m_polillanegra_01", "g_m_m_polillanegra_02", "g_m_m_polillanegra_grd_00",
     "g_m_m_polillanegra_ldr_00", "g_m_m_san4san_00", "g_m_m_san4san_cooks_00", "g_m_m_san4san_grd_00",
     "g_m_m_san4san_ldr_00",
+    "g_m_y_pttyoungins_00", "g_m_m_pttyoungins_grd_00", "g_m_m_pttyoungins_ldr_00", -- visti a Southside 3 il 30/12: 0x7BF0A84891A9A1CD, 0x304BA43AF11FFCD4, 0xCD6D751BA0862BF7
 }
 -- "0x00AB.." e "0xab.." diventano la stessa chiave
 local function chiave(h: any): string
@@ -1314,7 +1322,7 @@ local function dentro(covo: any, modello: any, x: number, y: number): boolean
     return dist(x, y, covo.x, covo.y) <= r
 end
 -- i criminali in piedi entro 120 m dal covo (chi e' fuori combattimento vale come caduto): per la polizia e i rinforzi
--- Il nome dei modelli dei PTT Youngin non si sa (28/12, Southside 3): solo ai loro covi, finche' non si e' visto nessuno
+-- I modelli dei PTT Youngin si conoscono dal 30/12 (tre, forse non tutti). Di riserva, solo ai loro covi: finche' non si e' visto nessuno
 -- dell'elenco, vale come gang anche chi entro 120 m dal centro spara o combatte contro Jason (sparano da dentro verso la strada), e resta tale, e chi
 -- Jason ha ucciso entro 60 m (corpi). Non gli agenti, i poliziotti e gli animali
 local function estraneo(h: string): boolean
@@ -1328,6 +1336,25 @@ local function segna_estraneo(h: string, perche: string)
     local _, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
     log("al covo " .. perche .. " uno che non e' in elenco: " .. tostring(m))
 end
+-- la gente dei laboratori, vista combattere al covo dei PTT il 30/12 (cmp_abcc_m_00, cmp_abcc_f_00): forse lavoranti disarmati. Ai covi PTT contano
+-- quando sparano o combattono contro Jason, e per altri 20 s; da pacifici non tengono aperto il covo. Su Cassone: le variabili del file sono al limite
+Cassone.LAVORANTI = { ["930b25cfe2bd89f4"] = true, ["866dfbb27ca03a36"] = true } -- vise-validate: model-hash
+function Cassone.pacifico(h: string): boolean -- uno di loro, che non combatte piu'
+    local da = op.lavoranti and op.lavoranti[h]
+    return da ~= nil and Fuori.adesso() - da > 20
+end
+function Cassone.lotta(h: string, p: string): boolean
+    local _, contro = call("PED::IS_PED_IN_COMBAT", "h,h->b", h, p)
+    local _, spara = call("PED::IS_PED_SHOOTING", "h->b", h)
+    if (contro == true or spara == true) and not morto(h) then
+        op.lavoranti = op.lavoranti or {}
+        if not op.lavoranti[h] then
+            segna_estraneo(h, "ti combatte")
+        end
+        op.lavoranti[h] = Fuori.adesso()
+    end
+    return op.lavoranti ~= nil and op.lavoranti[h] ~= nil and not Cassone.pacifico(h)
+end
 local function criminali(p: string, covo: any): { string }
     local hs = gang_hash()
     local l, altri = {}, {}
@@ -1335,8 +1362,14 @@ local function criminali(p: string, covo: any): { string }
     local cerca_altri = mia and covo.gang == "PTT Youngin" and not op.nota
     for _, h in vicini(p) do
         local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+        local lavora = ok and mia and covo.gang == "PTT Youngin" and Cassone.LAVORANTI[chiave(m)] == true
         local nota = ok and (hs[chiave(m)] ~= nil or mia and op.strani ~= nil and op.strani[h] == true)
-        if nota and not Fuori.battuto(h) or ok and not nota and cerca_altri then
+        if lavora then
+            local x, y = pos(h)
+            if x and dist(x, y :: number, covo.x, covo.y) < 120 and not Fuori.battuto(h) and Cassone.lotta(h, p) then
+                table.insert(l, h)
+            end
+        elseif nota and not Fuori.battuto(h) or ok and not nota and cerca_altri then
             local x, y = pos(h)
             if x and dist(x, y :: number, covo.x, covo.y) < 120 then
                 table.insert(if nota then l else altri, h)
@@ -1843,7 +1876,7 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
                     covo_ripulito(p, c)
                     return
                 else
-                    -- dei PTT Youngin non si riconosce nessuno finche' non combattono: piu' tempo per farsi avanti
+                    -- dei PTT Youngin forse non si conoscono tutti i modelli, e gli altri si riconoscono solo quando combattono: piu' tempo per farsi avanti
                     local quanto = if op.gang_vista or c.gang == "PTT Youngin" then 60 else 20
                     if op.presso > quanto then
                         covo_senza_nessuno(p, c, if n > 0 then n .. " a terra, ma non sono suoi" else string.format("nessuno in piedi da %d s", quanto))
@@ -1961,6 +1994,9 @@ local function op_passo(p: string, px: number, py: number, pz: number, dt: numbe
                 elseif not esiste(h) then -- sparito senza cadere: non e' battuto
                     op.nemici[h] = nil
                     op.spariti = true
+                    continue
+                elseif Cassone.pacifico(h) then
+                    op.nemici[h] = nil
                     continue
                 end
                 local x, y = pos(h)
@@ -2080,13 +2116,18 @@ Casa.inizia({ calmo = Cassone.calma, veicoli = function(): any return Cassone.ve
         return ok and gang_hash()[chiave(m)] ~= nil
     end, taxi = function(): any -- l'officina e' casa da quando ci si consegna
         return if D.intro.fase == "attivo" or D.intro.fase == "consegna" then Baule.PUNTO else nil
-    end })
--- la cassaforte e l'armadietto dell'officina (lib\assalto_arredo.luau)
+    end, socio = function(): boolean -- i vicini, qui e alla roulotte, invece da quando Jason ha accettato l'offerta
+        local f = D.intro.fase
+        return f ~= "attesa" and f ~= "contatto" and f ~= "incontro"
+    end, paradise = Baule.PUNTO })
+-- l'armadietto della roulotte (lib\assalto_arredo.luau)
 Cassone.arredo = require("@/assalto_arredo")
 Cassone.icone = require("@/assalto_icone")
 -- l'Impaler dove si consegna la refurtiva (lib\assalto_rottame.luau)
 Cassone.rottame = require("@/assalto_rottame")
-Cassone.arredo.inizia({ log = log, Cassone = Cassone, esiste = esiste, D = D, salva = salva, spostato = via_prompt, casa = function(): boolean
+Cassone.arredo.inizia({ log = log, Cassone = Cassone, esiste = esiste, D = D, salva = salva, spostato = via_prompt, trasloco = function()
+    avviso(T("mod"), T("trasloco"))
+end, casa = function(): boolean
     return D.intro.fase == "attivo" or D.intro.fase == "consegna"
 end })
 -- "Chiama rinforzi" (lib\assalto_rinforzi.luau)
@@ -2107,7 +2148,7 @@ Cassone.rottame.inizia({ log = log, annuncia = Cassone.annuncia, esiste = esiste
     end })
 Cassone.veicoli.aggancia(require("npc_director"))
 Rinforzi.inizia({ T = T, log = log, vicini = vicini, annuncia = Cassone.annuncia, criminali = criminali, pos = pos, esiste = esiste, morto = morto,
-    giu = Fuori.giu, a_terra = Fuori.a_terra, salva = salva, D = D, avviso = function(k: string)
+    giu = Fuori.giu, a_terra = Fuori.a_terra, salva = salva, D = D, estraneo = estraneo, avviso = function(k: string)
         avviso(T("t_operazioni"), T(k))
     end })
 
@@ -2155,7 +2196,7 @@ do
         end,
         segna = ricorda_op, inventario = inventario, quantita = quantita, mano = borsone_in_mano, chi = personaggio, jason = Messaggi.jason,
         morto = morto, esiste = esiste, manda = Messaggi.manda })
-    Busta.inizia({ log = log, D = D, T = T, soldi = soldi, salva = salva, Prompt = Prompt, tasca = tasca, tasca_max = TASCA_MAX,
+    Busta.inizia({ log = log, calmo = Cassone.calma, D = D, T = T, soldi = soldi, salva = salva, Prompt = Prompt, tasca = tasca, tasca_max = TASCA_MAX,
         avviso = function(testo: string)
             avviso(T("t_busta"), testo)
         end,
@@ -2913,11 +2954,11 @@ do
                     chi_ce(p, c)
                 end
             end,
-            punti_base = function() -- chi non ha mai messo la base: quella della Paradise Taxi. Si consegna li', qualunque punto ci fosse prima
+            punti_base = function() -- chi non l'ha mai avuta: la roulotte. Si consegna alla Paradise Taxi, qualunque punto ci fosse prima
                 local q = Prova.SPOGLIATOIO
                 if not D.spogliatoio then
                     D.spogliatoio = { x = q.x, y = q.y, z = q.z }
-                    log("base: spogliatoio alla Paradise Taxi")
+                    log("base: spogliatoio nella roulotte")
                 end
                 salva()
             end,
@@ -3352,50 +3393,61 @@ local function via_icona(chi: string)
     end
 end
 
--- lo scudo (assalto/mappa.png); finche' non e' pronto, o se il gioco lo rifiuta, resta la casa
-local SCUDO_MAPPA = "assalto_cassettone"
-local scudo_stile: number? = nil
-local scudo_prove = 0
-local function stile_icona(): number
-    local mappa = (GameUI :: any).map
-    if scudo_stile == nil and scudo_prove < 6 and type(mappa) == "table" and mappa.sprite and mappa.style then
-        scudo_prove += 1
-        local ok, disegno, perche = pcall(mappa.sprite, SCUDO_MAPPA, Cassone.icone("mappa"))
+-- lo scudo della roulotte e il taxi dell'officina (chiesto dall'utente, 30/12); finche' un disegno non e' pronto, o se il gioco lo rifiuta, resta la casa
+local DISEGNI: { [string]: any } = {
+    base = { nome = "assalto_cassettone", prove = 0, immagine = function(): any
+        return Cassone.icone("mappa")
+    end },
+    taxi = { nome = "north_fort_law_taxi", prove = 0, immagine = function(): any
+        return Cassone.icone("taxi_mappa")
+    end },
+}
+local function stile_icona(chi: string, leggi: boolean): number
+    local mappa, q = (GameUI :: any).map, DISEGNI[chi]
+    if leggi then
+        q.prove += 1 -- anche se la game_ui e' vecchia e non ha "map": se no l'altra icona aspetterebbe per sempre
+    end
+    if leggi and type(mappa) == "table" and mappa.sprite and mappa.style then
+        local stile: any = nil
+        local ok, disegno, perche = pcall(function(): (any, any)
+            return mappa.sprite(q.nome, q.immagine())
+        end)
         if ok and disegno then
-            ok, scudo_stile, perche = pcall(mappa.style, SCUDO_MAPPA,
-                { parent = vise.joaat("BLIP_STYLE_SAFEHOUSE"), sprite = disegno, size = 1.25 })
+            ok, stile, perche = pcall(mappa.style, q.nome, { parent = vise.joaat("BLIP_STYLE_SAFEHOUSE"), sprite = disegno, size = 1.25 })
             if not ok then
-                scudo_stile, perche = nil, scudo_stile
+                stile, perche = nil, stile
             end
         elseif not ok then
             perche = disegno
         end
-        if scudo_stile then
-            log("mappa: scudo pronto")
-        elseif scudo_prove == 6 then
-            log("mappa: scudo non riuscito, resta la casa: " .. tostring(perche))
+        q.stile = stile
+        if stile then
+            log("mappa: disegno pronto: " .. chi)
+        elseif q.prove == 6 then
+            log("mappa: disegno non riuscito, resta la casa: " .. chi .. " " .. tostring(perche))
         end
     end
-    return scudo_stile or vise.joaat("BLIP_STYLE_SAFEHOUSE")
+    return q.stile or vise.joaat("BLIP_STYLE_SAFEHOUSE")
 end
 
--- prima l'icona, poi lo stile, poi il disegno
+-- prima le icone, poi gli stili, poi i disegni
 local function via_mappa()
-    via_icona("base")
-    via_icona("taxi")
     local mappa = (GameUI :: any).map
-    if type(mappa) == "table" and scudo_prove > 0 then
-        pcall(mappa.remove_style, SCUDO_MAPPA)
-        pcall(mappa.remove_sprite, SCUDO_MAPPA)
+    for chi, q in DISEGNI do
+        via_icona(chi)
+        if type(mappa) == "table" and q.prove > 0 then
+            pcall(mappa.remove_style, q.nome)
+            pcall(mappa.remove_sprite, q.nome)
+        end
     end
 end
 
--- dove vanno: { x, y, z, testo }. La Paradise Taxi da quando Jason accetta l'offerta, per sempre; se la base e' li', una sola
+-- dove vanno: { x, y, z, testo }. La Paradise Taxi da quando Jason accetta l'offerta, per sempre; la roulotte da quando gli serve
 local SOCIO = { auto = true, registra = true, riposo = true, base = true, prova = true, consegna = true, attivo = true }
 local function posti(): { [string]: any }
     local l: { [string]: any } = {}
     local B, P = D.spogliatoio, introduzione.TAXI
-    if P and SOCIO[D.intro.fase] and D.intro.vet ~= 1 then
+    if P and (if D.intro.vet == 1 then B ~= nil else SOCIO[D.intro.fase]) then
         if B and dist(B.x, B.y, P.x, P.y) < 60 then
             P, B = B, nil
         end
@@ -3442,9 +3494,20 @@ local function icona_passo(dt: number)
         return
     end
     icona_t, icona_cosa = 0, D.intro.fase
-    local l, stile = posti(), stile_icona()
-    icona_a_posto("base", l.base, stile)
-    icona_a_posto("taxi", l.taxi, stile)
+    local l = posti()
+    local turno: string? = nil -- leggere un disegno e' lungo: uno per volta, quello provato meno
+    for chi, q in DISEGNI do
+        if l[chi] and q.stile == nil and q.prove < 6 and (not turno or q.prove < DISEGNI[turno].prove) then
+            turno = chi
+        end
+    end
+    for chi, q in DISEGNI do
+        if l[chi] and q.stile == nil and q.prove == 0 and chi ~= turno then
+            icona_t = 5 -- il suo primo turno e' al prossimo tick
+        else
+            icona_a_posto(chi, l[chi], if l[chi] then stile_icona(chi, chi == turno) else 0)
+        end
+    end
 end
 
 ---------------------------------------------------------------- giro principale
@@ -3517,7 +3580,8 @@ vise.on_tick(function(dt: number)
         local okm, mf = pcall(function() return (vise :: any).gameui.mission_flag() end)
         local missione = okm and mf == true
         local okc, errc = pcall(Casa.passo, p, px, py :: number, dt,
-            not (op and (op.fase == "pronti" or op.fase == "assalto")) and not missione, missione)
+            -- in lotta solo vicino al covo: chi torna a casa ad assalto cominciato trova i vicini tranquilli lo stesso (utente, 30/12)
+            not (op and (op.fase == "pronti" or op.fase == "assalto") and dist(px, py :: number, op.covo.x, op.covo.y) < 170) and not missione, missione)
         if not okc and errc ~= casa_errore then
             casa_errore = errc
             log("base: errore: " .. tostring(errc))

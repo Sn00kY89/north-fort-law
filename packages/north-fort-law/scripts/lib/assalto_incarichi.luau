@@ -76,12 +76,31 @@ local function prima_fuori(): boolean -- e' ora del primo ordine fuori dalla con
     local P = K.D.prom
     return (P.gr or 0) >= 2 and not P.fuori
 end
--- prima quelli vicini e deboli, col grado quelli lontani e duri. Mai lo stesso covo ne' la stessa gang di fila, se ce ne sono altri
+-- fatti tutti quelli che Hargrove puo' ordinare (Balsero e' troppo vicino alla Paradise Taxi: solo dall'elenco): il giro ricomincia, tenendo l'ultimo
+local function rinnova(ultimo: any)
+    local giro, B = K.D.giro, K.base
+    for _, c in K.covi() do
+        if c.contea and not giro[c.nome] and base.dist(B.x, B.y, c.x, c.y) >= BASE then
+            return
+        end
+    end
+    local tiene = ultimo ~= nil and giro[ultimo.nome] == true
+    table.clear(giro) -- la stessa tabella: K.D si legge soltanto, una nuova messa qui non arriverebbe ai dati veri (assalto.luau, "dati")
+    if tiene then
+        giro[ultimo.nome] = true
+    end
+    scrivi("giro dei covi finito: si ricomincia")
+end
+-- prima quelli mai ripuliti in questo giro (D.giro, assalto_stato), anche se e' la stessa gang di fila; gli altri, e quelli scoperti dal giocatore, solo
+-- se non ce ne sono. Poi quelli vicini e deboli, col grado quelli lontani e duri. Mai lo stesso covo ne' la stessa gang di fila, se ce ne sono altri
 -- primo = solo tra i piu' facili fuori dalla contea
 local function pesca(primo: boolean): any
     local ultimi, B = K.D.inc.ultimi, K.base
     local ultimo = cerca(ultimi[#ultimi])
+    rinnova(ultimo)
     local buoni, stessa, stesso = {}, {}, {}
+    local nuovi, nuovi_stessa = {}, {}
+    local giro = K.D.giro
     for _, c in K.covi() do
         local d = base.dist(B.x, B.y, c.x, c.y)
         if primo and c.contea ~= "fuori" or (K.D.prom.gr or 0) < 2 and c.contea ~= "dentro" then
@@ -89,10 +108,14 @@ local function pesca(primo: boolean): any
         end
         if (c.gang or c.tipo) and d >= BASE and not K.chiuso(c) then -- quelli segnati a mano no: non si sa che cosa c'e'
             local v = { covo = c, duro = d / 1000 + gang(c).dura * 1.5 }
-            table.insert(if c == ultimo then stesso elseif ultimo and gang(c) == gang(ultimo) then stessa else buoni, v)
+            local uguale = ultimo and gang(c) == gang(ultimo)
+            table.insert(if c == ultimo then stesso elseif uguale then stessa else buoni, v)
+            if c ~= ultimo and c.contea and not giro[c.nome] then
+                table.insert(if uguale then nuovi_stessa else nuovi, v)
+            end
         end
     end
-    local l = if #buoni > 0 then buoni elseif #stessa > 0 then stessa else stesso
+    local l = if #nuovi > 0 then nuovi elseif #nuovi_stessa > 0 then nuovi_stessa elseif #buoni > 0 then buoni elseif #stessa > 0 then stessa else stesso
     if #l == 0 then
         return nil
     end

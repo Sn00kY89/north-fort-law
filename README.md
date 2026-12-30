@@ -8,8 +8,8 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
 ## What it does
 
 - **A story.** Lieutenant Hargrove, SWAT, thinks somebody warns the gangs before his raids. He texts Jason, meets him in person at night and puts him to the test; then he orders one raid at a time and wants to see him again at every promotion. The meetings are voiced in English, with subtitles.
-- **Your base: Paradise Taxi.** The locker room, the old wreck that takes the contraband and the safe with your pay are in the taxi firm's workshop, in Balsero. The cab and the people inside go away as you arrive, so you can drive in and shut the door.
-- **Assault gear.** At the locker room you put on a SWAT-style outfit (the metal locker next to the bathroom) built on top of your own clothes. Taking it off later gives your clothes back.
+- **Two places in Balsero, a few hundred metres apart.** The **trailer** is your hideout: the gear is in a metal locker, and your pay waits in the safe. Its front door opens by itself when you come. **Paradise Taxi** is the cover: the contraband goes into the old wreck in its workshop. The cab and the people inside go away as you arrive, so you can drive in and shut the door.
+- **Assault gear.** At the metal locker in the trailer you put on a SWAT-style outfit built on top of your own clothes. Taking it off later gives your clothes back.
 - **Paradise Taxi app on the phone.** Outside it is the dull app of a taxi firm, and that is all Lucia ever sees. With Jason, **Y** opens the black side: a summary, the order with the hideout's file (map, distance, and a handwritten note by Hargrove for each of the 42 hideouts), the chat, rank and pay (Left / Right to change page, X twice to confirm, B back to the taxis). The new look needs **phone-kit** (see Requirements); without it you get a simpler app that does the same things, without the summary, the map and the notes.
 - **42 hideouts of the game**, given out one by one by Hargrove. The whole list opens only at the highest rank, Commander:
   - the 15 criminal camps;
@@ -19,18 +19,18 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
 - **The police are on your side.** While you wear the gear the police ignore you and you get no stars. It lasts as long as you wear it: take it off when you are done (Hargrove reminds you). The shootout at the hideout (your shots or the gang's) brings the game's police, who go after the gang.
 - **Call the squad.** Near the hideout (within 170 m) the order page shows a button, Squad: **Y** on the pad or the keyboard. Hargrove's two men arrive in a Police Buffalo Classic, or on foot if there is no road, and stay with you: they follow you, open fire only once the raid has started, and cannot be killed. At most 3 calls per operation, 60 s apart.
 - **Several bags.** The operation stays open after a hand-in: bring the other bags, then finish it from the app with **X**. Only the bag on your shoulder is handed in: with a second one in your hand, swap them and hand in again. Pay and open operation are kept in the story save, so loading an older save brings both loot and pay back.
-- **Base on the map.** The workshop has its own map icon.
+- **On the map.** The trailer has a police shield, the workshop a taxi.
 - **Hideout memory.**
   - The script remembers the hideouts you cleared or found empty, and shows them greyed out with the days until the gang should return.
   - If you are inside the hideout and no gang member shows up within 20 s (60 s for PTT Youngin), it counts as empty.
   - Drug camps you drive past are added to the app on their own.
-- **Contraband pays.** The game's own illegal items you pick up during a successful raid (drugs, cash bags, gold…) are handed in at the **old Impaler rusting in the Paradise Taxi workshop**: stand behind it with the bag on your shoulder, and the prompt shows what it is worth. Jason puts the bag in the trunk and shuts it, and the bag is gone. If a cab with contraband in its trunk is still there, its trunk is used instead. What you already carried when the operation started does not count, and nothing counts outside a cleared operation. At midnight (game time) they are collected and your share waits in cash in the **safe in the workshop's bathroom** (Jason only). You never carry more than $20,000: the rest stays in the safe.
+- **Contraband pays.** The game's own illegal items you pick up during a successful raid (drugs, cash bags, gold…) are handed in at the **old Impaler rusting in the Paradise Taxi workshop**: stand behind it with the bag on your shoulder, and the prompt shows what it is worth. Jason puts the bag in the trunk and shuts it, and the bag is gone. If a cab with contraband in its trunk is still there, its trunk is used instead. What you already carried when the operation started does not count, and nothing counts outside a cleared operation. At midnight (game time) they are collected and your share waits in cash in the **safe in the trailer** (Jason only): read the code on the green note under the workbench, type it in and take your cut. You never carry more than $20,000: the rest stays in the safe.
 - **Ranks.** Your share grows with your rank, from 20% as a Recruit to 60% as a Commander. One operation pays at most $20,000.
 - **Six languages:** English, Italian, Spanish, French, German and Brazilian Portuguese. The mod always uses the language set in the game (English if it is not one of these). Voices are in English.
 
 ## Requirements
 
-- GTA VI on VODKA with **[VISE](https://github.com/letilav0/VISE)** 1.0.0 or later (last tested on 1.0.1), and its standard `scripts/lib` modules: `game_ui`, `menu_bridge`, `prompt_helpers` and `npc_director`.
+- GTA VI on VODKA with **[VISE](https://github.com/letilav0/VISE)** 1.0.0 or later (last tested on 1.2.1), and its standard `scripts/lib` modules: `game_ui`, `menu_bridge`, `prompt_helpers` and `npc_director`.
 - **[phone-kit](https://github.com/dazacode/phone-kit)** by dazacode (tested on 0.3.0), which draws the phone app. Recommended: without it the mod works, with a simpler app. It is a separate download: install it first, following its own page. It needs Windows 10 or 11 with the Microsoft Edge WebView2 runtime (part of Windows 11), and uses about 300-500 MB of memory once an app is open. If you already have a mod that uses it, such as Vice Business Empire, you have it.
 - Frame-generation safe mode is fine: the script never uses the ImGui overlay.
 
@@ -52,13 +52,13 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
 
    Nothing goes loose into `scripts`, and no file of other mods is replaced. **Without phone-kit you only need `packages`.**
 4. Load your story save and keep playing. After the story mission "Welcome to Vice City", **Lieutenant Hargrove texts Jason**: meet him at the place marked on the map, after 9 PM. The Paradise Taxi app appears on the phone with his first message.
-5. When he orders the first raid, go to the **Paradise Taxi** workshop, across from the casino in Balsero (the taxi icon on the map), and press the prompt at the metal locker, next to the bathroom, to put on the gear. The order is in the app: with Jason, open it and press Y.
+5. When he orders the first raid, go to **Paradise Taxi**, across from the casino in Balsero, and meet the staff. Then go to the **trailer** (both are on the map) and press the prompt at the metal locker to put on the gear. The order is in the app: with Jason, open it and press Y.
 
 To play the story again from the beginning: **F4 → CODENAME: NORTH FORT LAW - Advanced options → Start over**.
 
 ## Uninstall
 
-Take the gear off at the locker room first, or your own clothes will not come back by themselves. Then close the game and delete the folders `packages/north-fort-law` and `scripts/phone_kit/apps/north-fort-law`. You can leave phone-kit: other mods may use it. Settings are in `scripts/.data/north-fort-law.json`: delete that file too if you do not plan to come back.
+Take the gear off at the trailer first, or your own clothes will not come back by themselves. Then close the game and delete the folders `packages/north-fort-law` and `scripts/phone_kit/apps/north-fort-law`. You can leave phone-kit: other mods may use it. Settings are in `scripts/.data/north-fort-law.json`: delete that file too if you do not plan to come back.
 
 Your rank, pay and story progress are inside the story save: if you install the mod again, you continue from there. To begin again, use **Start over**.
 
@@ -69,9 +69,11 @@ Your rank, pay and story progress are inside the story save: if you install the 
 - The game has no verified "hideout done" flag, so the script works it out from what it sees. The 3 game days for a gang to return are an estimate.
 - A bag you hand in **cannot be taken back**: the trunk stays locked. If the wreck is not there or the gesture fails, the contraband is taken out of your bag one piece at a time, without the gesture. If the game refuses a piece, it stays in the bag but is not paid twice.
 - Contraband you add **during an operation from a car trunk or a stash** counts too: the script only knows what you carried when the operation started.
-- Near the base (from 25 m, until you are 35 m away) the **game's law detection is suppressed** for you, and the people around do not react on their own. It ends when you leave, in a fight at a hideout and in story missions.
+- Near the trailer and Paradise Taxi (from 25 m, until you are 35 m away) the **game's law detection is suppressed** for you, and the people around do not react on their own. It ends when you leave, in a fight at a hideout and in story missions.
 - **The app is not on the phone's first page?** The first page has room for two apps added by mods. Go to the bottom row of icons and press **down** again: the others are on the next page.
 - With phone-kit the pages answer about half a second after a key: that is the time it takes to draw them.
-- The base cannot be moved.
+- The two places cannot be moved.
+- The safe in the trailer, its code, and the cash and the gun you find inside belong to the game. The mod only looks at its door: your pay shows up as a second prompt once the safe is open: hold the button to take it. If the mod cannot see the door, the prompt appears anyway after about 20 seconds in front of it, or 90 if the door looks shut all the time.
+- **Coming from 0.6?** The locker and the safe moved from the workshop to the trailer. Pay you had not collected yet is there.
 - **To send the squad away**, aim at one of the two men with LT and press D-pad right (keyboard: right mouse button and H).
 - Every log line in `vise.log` starts with `assalto:`.

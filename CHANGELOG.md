@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0
+
+- **A trailer in Balsero is your new hideout.** The gear locker and your pay moved there from the workshop. The front door opens by itself when you come, and the trailer has its own map icon: the police shield. The workshop now has a taxi.
+- **The pay is in a real safe:** the game's own one in the trailer. Read the code on the green note under the workbench, type it in, open the door and hold the button to take your cut. The code changes every time.
+- **Paradise Taxi is only for the contraband** now, and there is more room for your car.
+- **Quiet neighbours in both places:** the people around Paradise Taxi leave you alone from the day you accept Hargrove's offer, and so do those around the trailer.
+- Pay you had not collected yet is waiting in the trailer. Nothing is lost from 0.6.
+- Tested on VISE 1.2.1.
+
+## 0.6.2
+
+- **Prices as in the game:** every drug, jewel and marked bill is now worth what the game itself shows in the bag. Cocaine $1,600 (it was $1,200), Purple Drank $200, marked bills from $180 to $3,600.
+- **The squad moves better:** your two officers follow you from further back, one on each side, stay put when you stop and step out of your way. They fight the gang on any side of you, first whoever they can see, then come back to you. If their car gets stuck far away, they reach you on foot.
+- **PTT Youngin:** Hargrove's men and the raid now recognize them from the start, before they open fire.
+- **New hideouts first:** Hargrove sends you to hideouts you have not raided yet before repeating one.
+
 ## 0.6.1
 
 - **Shorter waits:** Hargrove sends the first test 6 in-game hours after you reach Paradise Taxi (it was 24), and the next order from 3 AM, three hours after the midnight pay (it was 9 AM).
