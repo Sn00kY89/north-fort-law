@@ -2,6 +2,7 @@
 -- Quello che la mod mette nella roulotte di Balsero: l'armadietto della tenuta (posto e modello scelti dall'utente in gioco, 30/12). Fino alla 0.6 stava
 -- nell'officina della Paradise Taxi, con una cassaforte nostra: adesso li' si consegna e basta (assalto_rottame.luau), e la paga sta nella cassaforte
 -- DEL GIOCO che c'e' nella roulotte (assalto_busta.luau). Si mette quando Jason si avvicina e si toglie quando se ne va o lo script si scarica.
+-- Gli altri mobili (armadio delle armi, poltrona) si aggiungono con M.aggiungi.
 -- VISE::_CREATE_OBJECT non da' il riferimento, quindi si cerca per modello prima e dopo averlo chiesto. Se non arriva, il tasto c'e' lo stesso.
 -- K = trasloco() (l'avviso a chi viene dalla 0.6), log, Cassone (cerca, togli, sistema), esiste, casa() (si consegna in officina), spostato() (lo spogliatoio ha cambiato posto), D, salva
 local M: any = {}
@@ -30,6 +31,11 @@ local attesa, ritmo, primo = 0, 0, 1 -- primo: da quale mobile si comincia
 
 function M.inizia(k: any)
     K = k
+end
+-- il mobile e' al suo posto
+function M.c_e(nome: string): boolean
+    local s = stato[nome]
+    return s ~= nil and s.h ~= nil and K.esiste(s.h)
 end
 local function lontano(ax: number, ay: number, bx: number, by: number): number
     return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)

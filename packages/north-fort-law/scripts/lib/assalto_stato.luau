@@ -40,9 +40,11 @@
 --   gir   = numero,numero,...            D.giro = { [nome del covo] = true }: ripuliti o trovati vuoti in questo giro (assalto_incarichi manda prima negli altri). Il
 --                                      numero e' il posto nell'elenco COVI di assalto.luau: l'ordine di quell'elenco non si cambia piu'. Manca =
 --                                      partita di prima, o non ci stava: si ricostruisce (semina)
+--   frs   = lettera+ultima+"."+penultima,... D.prom.frasi = { [gruppo] = { ultima, penultima } }: le frasi a caso usate per ultime (assalto_frasi, assalto_messaggi)
 --   chat  = non letti|id:giorno:minuti:covo:soldi,...|id:covo:soldi,... (:soldi solo se c'e')
 --           D.chat (arrivati), D.chat_nuovi, D.chat_coda (non ancora arrivati). Solo il codice, mai il testo.
 local M = {}
+local Frasi = require("@/assalto_frasi")
 
 -- NON CAMBIARE: e' la chiave con cui i dati stanno nella partita, non il nome mostrato (la mod ora si chiama CODENAME: NORTH FORT LAW).
 -- Con un altro nome chi gioca gia' perde grado, paga e introduzione
@@ -152,7 +154,7 @@ end
 -- fatti tutti: si ricomincia, tenendo solo l'ultimo
 local function chiudi_giro(D: any, ultimo: string?)
     for _, c in M.covi do
-        if not D.giro[c.nome] then
+        if not c.via and not D.giro[c.nome] then
             return
         end
     end
@@ -211,6 +213,27 @@ local function scrivi_giro(D: any): string
     return table.concat(l, ",")
 end
 
+local function scrivi_frasi(t: any): string
+    local l = {}
+    for gruppo, u in t or {} do
+        if Frasi.SIGLE[gruppo] and u[1] then
+            table.insert(l, Frasi.SIGLE[gruppo] .. u[1] .. (if u[2] then "." .. u[2] else ""))
+        end
+    end
+    table.sort(l)
+    return if #l > 0 then ";frs=" .. table.concat(l, ",") else ""
+end
+local function leggi_frasi(s: string): any
+    local t: any = {}
+    for gruppo, lettera in Frasi.SIGLE do
+        local a, b = string.match("," .. s .. ",", "," .. lettera .. "(%d+)%.?(%d*),")
+        if a then
+            t[gruppo] = { tonumber(a), tonumber(b) }
+        end
+    end
+    return if next(t) then t else nil
+end
+
 local function testa(D: any): string -- tutto tranne la chat
     local p, f = pezzi(D.pagato), {}
     for nome, v in D.fatti do
@@ -236,7 +259,7 @@ local function testa(D: any): string -- tutto tranne la chat
         table.insert(visti, cifra(id))
     end
     table.sort(visti)
-    local nuovo = string.format("%s;intro=%s:%s:%s:%s:%s:%s%s;inc=%s:%s:%s:%s;baule=%s;opv=%s;cons=%s;busta=%s:%s;ripr=%s;dub=%s;fot=%s;avz=%s;obv=%s;quo=%s;rin=%s;mni=%s;vop=%s;ser=%s;cred=%s;las=%s;pos=%s;vec=%s;prv=%s;prm=%s:%s:%s;psu=%s;ctr=%s:%s:%s;pda=%s;vst=%s%s;chat=", vecchio,
+    local nuovo = string.format("%s;intro=%s:%s:%s:%s:%s:%s%s;inc=%s:%s:%s:%s;baule=%s;opv=%s;cons=%s;busta=%s:%s;ripr=%s;dub=%s;fot=%s;avz=%s;obv=%s;quo=%s;rin=%s;mni=%s;vop=%s;ser=%s;cred=%s;las=%s;pos=%s;vec=%s;prv=%s;prm=%s:%s:%s;psu=%s;ctr=%s:%s:%s;pda=%s;vst=%s%s%s;chat=", vecchio,
         cifra(i.fase), numero(i.rif), numero(i.msg), numero(i.reg0), numero(i.guidata), numero(i.vet), riposo,
         cifra(c.stato), cifra(c.covo or ""), cifra(c.testo or ""), table.concat(ultimi, "|"),
         table.concat(pezzi(D.baule), ","), numero(D.opv),
@@ -248,7 +271,7 @@ local function testa(D: any): string -- tutto tranne la chat
         table.concat(pezzi(D.lasciati or {}), ","), cifra(D.posto or ""),
         if D.vecchi == nil then "" elseif next(D.vecchi) then table.concat(pezzi(D.vecchi), ",") else "-",
         numero(D.prom.vis), numero(D.prom.g), numero(D.prom.gr), numero(D.prom.att), numero(D.prom.su),
-        numero(D.prom.fuori), numero(D.prom.avv), numero(D.prom.ult), numero(D.prom.dal), cifra(D.vista or ""), if D.giro then ";gir=" .. scrivi_giro(D) else "")
+        numero(D.prom.fuori), numero(D.prom.avv), numero(D.prom.ult), numero(D.prom.dal), cifra(D.vista or ""), if D.giro then ";gir=" .. scrivi_giro(D) else "", scrivi_frasi(D.prom.frasi))
     return nuovo
 end
 -- Se non ci sta tutto, il gioco non salverebbe niente: si lascia fuori prima quello che conta meno. I messaggi vecchi li toglie gia' scrivi_chat.
@@ -261,7 +284,13 @@ function M.scrivi(D: any): string
     local nuovo, detto = testa(D), ""
     if #nuovo > posto then
         local E, via = table.clone(D), {}
-        if D.vecchi and next(D.vecchi) and D.ops > 0 then
+        if D.prom.frasi then -- al massimo una frase si ripete
+            E.prom = table.clone(D.prom)
+            E.prom.frasi = nil
+            table.insert(via, "frasi")
+            nuovo = testa(E)
+        end
+        if #nuovo > posto and D.vecchi and next(D.vecchi) and D.ops > 0 then
             E.vecchi = nil
             table.insert(via, "vecchi")
             nuovo = testa(E)
@@ -362,7 +391,8 @@ function M.leggi(s: string): any?
     local pg, pgr, patt = string.match(v.prm or "", "^(%d*):(%d*):(%d*)$")
     local detto, avvisato, frase = string.match(v.ctr or "", "^(1?):(1?):([1-4]?)$")
     d.prom = { g = tonumber(pg or ""), gr = tonumber(pgr or ""), att = tonumber(patt or ""), su = tonumber(v.psu or ""), vis = tonumber(v.prv or ""),
-        fuori = tonumber(detto or ""), avv = tonumber(avvisato or ""), ult = tonumber(frase or ""), dal = tonumber(v.pda or "") }
+        fuori = tonumber(detto or ""), avv = tonumber(avvisato or ""), ult = tonumber(frase or ""), dal = tonumber(v.pda or ""),
+        frasi = leggi_frasi(v.frs or "") }
     if v.gir then
         d.giro = {}
         for i in string.gmatch(v.gir, "%d+") do

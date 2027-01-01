@@ -19,6 +19,9 @@
   tv7/DeepPockets and Maxello1/gtavi-daypack (MIT). No code is copied.
 - **Putting the bag in the trunk**: which game tasks do it, and the shape of the data they take, was learnt from SellYourWeapons by sej0bec
   (<https://github.com/sejobeciragic16-creator/SellYourWeapons>) and checked with ViceHook's call tracer. `assalto_rottame.luau` is written for this project. No code is copied.
+- **Sitting in the armchair**: the game's sitting pose comes from ViceHook's list (MIT); how the game task is called, how the game lists its own seat markers and
+  what to do when the chair gets in the way were learnt from the Sit Anywhere script, and which way
+  the chair faces from Homestead's log. `assalto_poltrona.luau` is written for this project. No code is copied.
 - **Garment names** (for the outfit comments): GarageDevBuild's outfit catalogue.
 - **Voices** (`assets/voices`): generated with VoiceStudio (debpalash/VoiceStudio), mostly with the Breeze-TTS-2 model, from written descriptions of invented voices. No actor
   is cloned. The model allows **non-commercial use only**, so these files are **not under the MIT license**: do not sell them or use them commercially.

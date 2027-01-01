@@ -13,7 +13,7 @@
 --   nil = partita di prima, non si sa: vale quello che si legge nel taxi al suo posto, se e' tutta refurtiva
 -- K = log, D, T, soldi, avviso(testo), valori, tetto, pct(), op(), segna() (salva operazione e dati), inventario(p), quantita(inv, item),
 -- mano(p) (il borsone in mano, o nil), ritiro() (la consegna a mano sta togliendo pezzi), chi(p), jason(p), morto(p), pos, esiste,
--- pagati(cosa, ripresi) (la roba lasciata indietro scende con la paga), manda, aspetta(secondi), calma() (dieci secondi da un caricamento o da un salto), prova() (prima consegna dell'introduzione), base (letture di assalto_incontro, o nil)
+-- pagati(cosa, ripresi) (la roba lasciata indietro scende con la paga), consegna(vale, seconda, muto) (i due messaggi), aspetta(secondi), calma() (dieci secondi da un caricamento o da un salto), prova() (prima consegna dell'introduzione), base (letture di assalto_incontro, o nil)
 local M: any = {}
 local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro il gioco non si chiama piu'
 local Veicoli = require("@/assalto_veicoli")
@@ -51,7 +51,8 @@ local ignoti = 0 -- borsoni mai letti finiti nel baule
 local senza_conto = 0 -- di quelli, in questa operazione, quanti non si sono contati neanche dopo l'attesa (solo per M.resta)
 local ASPETTA_CONTO = 3 -- in gioco la tracolla cala un secondo dopo che il borsone e' sparito dalla mano (25/12)
 local da_dire: number? = nil -- secondi prima di dire che un borsone non si e' potuto contare
-local prima = false -- prima consegna dell'operazione: ci va il messaggio di Jason
+local prima = false -- una consegna di cui Jason deve ancora scrivere
+local scritta: any = nil -- quella: { vale = la parte di Jason, o nil; cons, da = il conto e quanto faceva prima; seconda = l'operazione era gia' consegnata }
 local gesto: any = nil -- { p, t, vita, via, detto }
 
 function M.inizia(k: any)
@@ -224,6 +225,11 @@ local function entra(cosa: { [number]: number }, chi: string?): boolean
         end
         cosa = buoni
     end
+    local nuova = false -- non solo roba ripresa e rimessa
+    for item, n in cosa do
+        nuova = nuova or n > (D.ripresi[tostring(item)] or 0)
+    end
+    local dato = c.dato
     local certo = S.pieno == false -- il baule era vuoto e adesso no: e' entrata questa
     local di_prima = carichi[S.taxi] and #carichi[S.taxi].lotti > 0
     if certo and di_prima then -- vuoto, ma ci si era contata della roba: puo' essere quella, ripresa e rimessa. Lo dice verifica()
@@ -246,8 +252,11 @@ local function entra(cosa: { [number]: number }, chi: string?): boolean
     carico.da_dire = true
     ricalcola(o, "messi nel baule " .. elenco(cosa))
     K.pagati(cosa, false)
+    if o and nuova and S.jason == true and scritta == nil then -- il messaggio e' di Jason
+        prima, scritta = true, { cons = c, da = dato, seconda = o.consegnato == true }
+    end
     if o and not o.consegnato then
-        o.consegnato, prima = true, S.jason == true -- il messaggio e' di Jason
+        o.consegnato = true
         D.ops += 1
         K.riuscita()
     end
@@ -994,10 +1003,9 @@ end
 local function messaggi(g: any)
     if not g.detto then
         g.detto = true
-        K.manda("jason_consegna")
-        if not K.prova() then -- nel primo assalto risponde prova_ok
-            K.manda("ris_cons_" .. (K.D.ops % 4 + 1))
-        end
+        local b = scritta or {}
+        scritta = nil
+        K.consegna(if b.cons then b.cons.dato - b.da else b.vale, b.seconda == true, K.prova()) -- nel primo assalto risponde prova_ok
     end
 end
 local function vietato(p: string): string?
@@ -1067,11 +1075,21 @@ local function gesto_passo(p: string, dt: number, libero: boolean)
         end
     end
 end
--- la prima consegna dell'operazione e' fatta
+-- consegnato senza passare dal baule di un taxi (assalto.luau): quanto vale per Jason, prima di M.fatto
+function M.borsa(vale: number, seconda: boolean)
+    if scritta and scritta.vale then -- la prima non e' ancora scritta: un messaggio solo per tutte e due
+        scritta.vale += vale
+    else
+        scritta = { vale = vale, seconda = seconda }
+    end
+end
+-- consegnato: Jason prende il telefono e scrive
 function M.fatto(p: string)
     prima = false
     if K.jason(p) then
         gesto = { p = p, t = 0 }
+    else
+        scritta = nil
     end
 end
 function M.occupato(): boolean -- il messaggio di Jason deve ancora partire
@@ -1415,7 +1433,7 @@ function M.scorda()
         gesto.detto = true
         ferma_gesto("partita cambiata", true)
     end
-    S, borse, sparsi, ignoti, prima = {}, {}, {}, 0, false
+    S, borse, sparsi, ignoti, prima, scritta = {}, {}, {}, 0, false, nil
     da_dire, senza_conto = nil, 0
     posati, carichi, miei, tolti = {}, {}, {}, {}
     vuoti, vuoto_n, prove, V = 0, 0, 0, {}

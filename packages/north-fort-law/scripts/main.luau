@@ -1,9 +1,9 @@
--- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.8.0.
+-- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.9.0.
 -- Raid the game's gang hideouts with the police on your side. Put on the gear in the trailer in Balsero, clear the hideout
 -- Lieutenant Hargrove orders in the phone app, take the illegal goods and hand them in at the Paradise Taxi workshop. At midnight the police
 -- collect them, and your share waits in cash in the trailer's safe. How to install and use it: README.md.
 
-local VERSIONE = "0.8.0"
+local VERSIONE = "0.9.0"
 -- decide solo come parte un giocatore nuovo: true = con la storia, niente app e nessun covo finche' Hargrove non gli scrive (deciso dall'utente, 28/12);
 -- false = con l'app e tutti i covi, come nella 0.5.0: serve solo ai controlli
 local INTRO_PRONTA = true
@@ -40,10 +40,11 @@ local TENUTA: { any } = {
 }
 local NATIVE_KIT_IN_COLLECTION = "0x702229C7017811F7" -- i32,u64->b: come Leonida aggiungeva il giubbotto
 
--- i covi del gioco: i 15 campi criminali e le 27 basi delle 8 gang, con le coordinate dei file del gioco
+-- i covi del gioco: i 15 campi criminali e le 26 basi delle 8 gang, con le coordinate dei file del gioco
 -- (GTAVIMap di jeanropke, data/gtavi/native-criminal-compounds.json e native-operation-regions.json);
 -- il quartiere e' il piu' vicino tra i luoghi di Kerosene. r = raggio dell'edificio in metri dove la gang riempie anche le strade (senza, 120). Altri covi si aggiungono dal menu F4.
 -- contea = "dentro" o "fuori" da Vice-Dale, dove vale il distintivo di Hargrove. Quelli scoperti dal giocatore non ce l'hanno: non si sa
+-- via = tolto: c'e' solo nell'edizione Ultimate, qui la gang non arriva mai (utente, 01/01/2027). La riga resta, per i numeri qui sotto
 -- NON CAMBIARE L'ORDINE, e aggiungere solo in fondo: nella partita il giro dei covi e' scritto col numero del posto (gir, assalto_stato.luau)
 local COVI = {
     { nome = "Criminali - Salton", contea = "dentro", gang = "Criminali", x = -1434.4, y = -1343.8, z = 2.9 },
@@ -81,7 +82,7 @@ local COVI = {
     { nome = "M7 - Hamlet", contea = "dentro", gang = "M7", x = -2482.5, y = -3408.0, z = 12.5 },
     { nome = "M7 - Lummox County", contea = "fuori", gang = "M7", x = -1383.7, y = 7131.3, z = 39.3 },
     { nome = "PTT Youngin - Southside 1", contea = "dentro", gang = "PTT Youngin", x = -1719.9, y = -2156.7, z = 7.5 },
-    { nome = "PTT Youngin - Southside 2", contea = "dentro", gang = "PTT Youngin", x = -1711.7, y = -1814.1, z = 5.8 },
+    { nome = "PTT Youngin - Southside 2", contea = "dentro", gang = "PTT Youngin", x = -1711.7, y = -1814.1, z = 5.8, via = true },
     { nome = "PTT Youngin - Southside 3", contea = "dentro", gang = "PTT Youngin", x = -1692.5, y = -1956.0, z = 5.5 },
     { nome = "San4San - La Perle 1", contea = "dentro", gang = "San4San", r = 40, x = -1270.5, y = 1205.5, z = 5.5 },
     { nome = "San4San - La Perle 2", contea = "dentro", gang = "San4San", r = 40, x = -789.1, y = 1708.7, z = 5.5 },
@@ -341,7 +342,9 @@ end
 local function tutti_i_covi(): { any }
     local l = {}
     for _, c in COVI do
-        table.insert(l, c)
+        if not c.via then
+            table.insert(l, c)
+        end
     end
     for _, c in D.covi do
         table.insert(l, c)
@@ -973,6 +976,7 @@ local function registra(o: any, tot: number): string
     local paga = math.max(0, math.min(piena, TETTO_PAGA - (o.pagata or 0))) -- mai sotto zero: prima il tetto era piu' alto
     o.pagata = (o.pagata or 0) + paga
     D.da_pagare += paga
+    Baule.borsa(paga, o.consegnato == true)
     if not o.consegnato then -- riuscita: conta una volta sola, gia' da qui (se chiudi il gioco non la perdi)
         o.consegnato = true
         D.ops += 1
@@ -1032,13 +1036,10 @@ local function deposita(p: string, senza_gesto: boolean?)
         log(string.format("consegnato oggetto %08X x%d", item, q))
     end
     introduzione.pagati(nuove, false)
-    local prima = not op.consegnato
     local testo = registra(op, tot)
     ritiro = { p = p, chi = op.chi, lista = lista, tolti = 0, falliti = 0, attesa = 0, rifiuti = 0, cieco = 0 }
     Cassone.dillo(testo)
-    if prima then
-        Baule.fatto(p)
-    end
+    Baule.fatto(p)
 end
 function Cassone.dillo(testo: string)
     local poi = T("altro_borsone") -- mai "hai un borsone in mano": con uno solo, a tracolla, il gioco puo' dire che lo tiene in mano (28/12)
@@ -1088,7 +1089,7 @@ function Cassone.consegna(p: string, prima: { [number]: number }, dopo: { [numbe
         return false
     end
     introduzione.pagati(nuove, false)
-    Cassone.prima = Cassone.prima or not o.consegnato
+    Cassone.prima = true -- da scrivere a Hargrove
     Cassone.dillo(registra(o, tot))
     return true
 end
@@ -1576,7 +1577,13 @@ end
 -- l'operazione lasciata aperta: manca solo la consegna
 local function riprendi_op()
     if D.op then
-        for _, c in tutti_i_covi() do
+        local l = tutti_i_covi()
+        for _, c in COVI do
+            if c.via then
+                table.insert(l, c) -- la refurtiva presa li' prima si consegna lo stesso
+            end
+        end
+        for _, c in l do
             if c.nome == D.op.covo then
                 op = { covo = c, fase = "rientro", ripresa = true, sparato = true, t = 0, chi = D.op.chi, pct = D.op.pct,
                     pagata = D.op.pagata, consegnato = D.op.consegnato, sera = D.op.sera }
@@ -1609,6 +1616,7 @@ local function lascia_operazione()
     Busta.scorda()
     Cassone.arredo.scorda()
     Cassone.armi.scorda()
+    Cassone.poltrona.via()
     Cassone.rottame.scorda()
     Cassone.prima = nil
 end
@@ -2139,6 +2147,16 @@ end, occupato = function(): boolean
     return op ~= nil and (op.fase == "pronti" or op.fase == "assalto") or vestire ~= nil or ritiro ~= nil or Busta.tasto() or Cassone.rottame.occupato()
 end })
 Cassone.arredo.aggiungi(Cassone.armi.MOBILE)
+-- la poltrona della roulotte (lib\assalto_poltrona.luau)
+Cassone.poltrona = require("@/assalto_poltrona")
+Cassone.poltrona.inizia({ log = log, T = T, Prompt = Prompt, calmo = Cassone.calma, cede = via_prompt, mano = borsone_in_mano, vicini = vicini, morto = morto,
+    c_e = function(): boolean
+        return Cassone.arredo.c_e("poltrona")
+    end, occupato = function(): boolean
+        return op ~= nil and (op.fase == "pronti" or op.fase == "assalto") or vestire ~= nil or ritiro ~= nil or Busta.tasto() or Cassone.armi.tasto()
+            or Cassone.rottame.occupato() or Baule.occupato()
+    end })
+Cassone.arredo.aggiungi(Cassone.poltrona.MOBILE)
 -- "Chiama rinforzi" (lib\assalto_rinforzi.luau)
 Cassone.veicoli = require("@/assalto_veicoli")
 Cassone.veicoli.inizia({ log = log, annuncia = Cassone.annuncia })
@@ -2163,6 +2181,28 @@ Rinforzi.inizia({ T = T, log = log, vicini = vicini, annuncia = Cassone.annuncia
 
 -- i messaggi di Hargrove (lib\assalto_messaggi.luau)
 Messaggi.inizia({ log = log, call = call, D = D, salva = salva, morto = morto, valido = valid, testi = TESTI, T = T, soldi = soldi, avviso = avviso, massimo = Stato.CHAT_MAX,
+    ordine = function(): (string?, boolean)
+        return introduzione.da_fare()
+    end,
+    rifiuta = function(): boolean
+        return introduzione.rifiuta()
+    end,
+    squadra = function(): any
+        local v = Rinforzi.pagina(op)
+        return if v then { covo = op.covo.nome, resta = v.resta, occupata = v.occupata, attesa = v.attesa, volta = Rinforzi.MASSIMO - v.resta + 1 } else nil
+    end,
+    chiama = function()
+        Rinforzi.chiama(op)
+    end,
+    finita = function(): boolean
+        return op ~= nil and op.consegnato == true and D.intro.fase ~= "consegna" and not ritiro and not Baule.occupato() and not Cassone.rottame.occupato()
+    end,
+    chiudi = function(): boolean
+        return introduzione.chiudi()
+    end,
+    mappa = function(): boolean
+        return introduzione.mappa ~= nil and introduzione.mappa()
+    end,
     luogo = function(id: string): string? -- dove aspetta Hargrove per una promozione
         return if introduzione.luogo then introduzione.luogo(id, D.lingua) else nil
     end,
@@ -2204,7 +2244,7 @@ do
             introduzione.favori_t, introduzione.favori_detto = 0, nil
         end,
         segna = ricorda_op, inventario = inventario, quantita = quantita, mano = borsone_in_mano, chi = personaggio, jason = Messaggi.jason,
-        morto = morto, esiste = esiste, manda = Messaggi.manda })
+        morto = morto, esiste = esiste, consegna = Messaggi.consegna })
     Busta.inizia({ log = log, calmo = Cassone.calma, D = D, T = T, soldi = soldi, salva = salva, Prompt = Prompt, tasca = tasca, tasca_max = TASCA_MAX,
         avviso = function(testo: string)
             avviso(T("t_busta"), testo)
@@ -2299,6 +2339,7 @@ if TEL then -- l'app nuova, se c'e' phone-kit; senza, la disegna assalto_tel da 
     local okW, Web = pcall(require, "@/assalto_web")
     if okW then
         TEL.web = Web
+        introduzione.mappa = Web.usable
         Web.start(log)
     end
     local okN, Note = pcall(require, "@/assalto_note")
@@ -2593,11 +2634,15 @@ tel_ctx = {
         return { quote = introduzione.fuori(), bonifico = if b then soldi(b) else nil,
             corse = 28 + oggi * 17 % 31, servizio = 5 + oggi * 7 % 4, pausa = 1 + oggi % 3 }
     end,
-    pagine = function(): { string }
+    pagine = function(): { string } -- vuoto: la parte nera non c'e' ancora
+        local l = { if introduzione.aperti() == "tutti" then "covi" else "ordine", "chat", "grado", "paga" }
         if D.intro.fase ~= "attivo" and introduzione.aperti() == "nessuno" then
-            return if introduzione.fuori() then { "chat" } else { "chat", "grado" }
+            l = if introduzione.fuori() then { "chat" } else { "chat", "grado" }
         end
-        return { if introduzione.aperti() == "tutti" then "covi" else "ordine", "chat", "grado", "paga" }
+        if Messaggi.whatup() then -- la chat sta in WhatUp
+            table.remove(l, table.find(l, "chat"))
+        end
+        return l
     end,
     grado = function(): any
         local g, gradi = grado(), {}
@@ -2665,19 +2710,27 @@ tel_ctx = {
     chat_giro = function(): string
         return D.lingua .. Messaggi.giro
     end,
-    nuovi = Messaggi.nuovi,
+    nuovi = function(chi: string?): number
+        return if Messaggi.whatup() then 0 else Messaggi.nuovi(chi)
+    end,
     letti = Messaggi.letti,
     -- per l'app nuova
     mappa = function(): any
         local l = {}
-        for i, c in COVI do
-            l[i] = { x = math.floor(c.x), y = math.floor(c.y) }
+        for _, c in COVI do
+            if not c.via then
+                table.insert(l, { x = math.floor(c.x), y = math.floor(c.y) })
+            end
         end
         return { x = math.floor(Baule.PUNTO.x), y = math.floor(Baule.PUNTO.y), punti = l }
     end,
     fascicolo = function(c: any): string?
-        local i = table.find(COVI, c)
-        return if i then T("web_fascicolo", i, #COVI) else nil
+        local i, n = nil, 0
+        for _, v in COVI do
+            n += if v.via then 0 else 1
+            i = if v == c then n else i
+        end
+        return if i then T("web_fascicolo", i, n) else nil
     end,
     nota = function(c: any): string? -- la frase di Hargrove su quel covo, se c'e'
         local note = if TEL and TEL.note then TEL.note[D.lingua] else nil
@@ -2978,7 +3031,7 @@ do
             paga_detta = function(): boolean -- l'ultima consegna e' stata pagata, e Hargrove l'ha gia' scritto
                 return D.busta_da ~= 1 and not Messaggi.in_coda("ris_paga_")
             end,
-            in_coda = Messaggi.in_coda, scarta = Messaggi.scarta,
+            in_coda = Messaggi.in_coda, scarta = Messaggi.scarta, frase = Messaggi.scegli,
             base = if Prova then Prova.CENTRO else nil }
         Intro.inizia(K)
         if Prova then
@@ -3035,10 +3088,39 @@ do
         return D.intro.fase == "attivo" and (D.intro.vet == 1 or not Intro or not Incarichi or Intro.spenta()
             or (grado() >= #PERCENTUALE and (P.gr or 0) >= #PERCENTUALE and not P.att))
     end
-    function introduzione.rifiuta()
-        if Incarichi and Incarichi.rifiuta() then
-            log("incarico rifiutato dall'app")
+    -- "Fatto tutto" in WhatUp: come la X dell'app, ma se ha ancora refurtiva addosso o in mano glielo dice e resta aperta. Con la X si chiude lo stesso
+    function introduzione.chiudi(): boolean
+        local p = me()
+        if not p or not op or not op.consegnato then
+            return false
         end
+        local tot = refurtiva_nuova(p)
+        if tot == 0 and not borsone_in_mano(p) and Baule.resta(p) then -- un borsone mai contato: puo' non esserci piu', e rispondere non basterebbe mai
+            log("risposta: non chiudo, c'e' un borsone mai contato")
+            avviso_consegna(T("resta_dubbio"))
+            return false
+        elseif tot ~= 0 or borsone_in_mano(p) then
+            log("risposta: non chiudo, " .. (if tot then "ha ancora refurtiva" else "la borsa non si legge"))
+            avviso_consegna(if tot then (string.gsub(T("altro_borsone"), "^ +", "")) else T("borsa_illeggibile"))
+            return false
+        end
+        termina()
+        return true
+    end
+    function introduzione.rifiuta(): boolean -- dall'app, o rispondendo in WhatUp
+        if Incarichi and Incarichi.rifiuta() then
+            log("incarico rifiutato")
+            return true
+        end
+        return false
+    end
+    -- il covo ordinato e non ancora cominciato, e se si puo' rifiutare: come nell'app, mai con un'operazione aperta ne' nella prima prova
+    function introduzione.da_fare(): (string?, boolean)
+        local c = introduzione.ordinato()
+        if not c or (D.intro.fase == "prova" and D.inc.stato == "attesa") or (op and (op.covo.nome == c.nome or not op.consegnato)) then
+            return nil, false
+        end
+        return c.nome, op == nil and Incarichi ~= nil and Incarichi.rifiutabile()
     end
     function introduzione.richiama(): boolean
         return Incarichi ~= nil and Incarichi.richiama()
@@ -3304,7 +3386,7 @@ local function obbedisci(w: string, p: string)
         introduzione.aiuta()
     elseif string.sub(w, 1, 5) == "covo_" then
         local c = COVI[tonumber(string.sub(w, 6)) or 0]
-        if c then
+        if c and not c.via then
             inizia(c)
         end
     elseif w == "covo" then
@@ -3346,7 +3428,7 @@ local function prompt_passo(p: string, px: number, py: number, dt: number)
         end
     end
     local S = D.spogliatoio
-    if S and dist(px, py, S.x, S.y) < 25 and not Cassone.armi.tasto() then -- mai insieme a quello delle armi
+    if S and dist(px, py, S.x, S.y) < 25 and not Cassone.armi.tasto() and not Cassone.poltrona.tasto() then -- mai insieme a quelli delle armi e della poltrona
         local testo = if in_tenuta then T("pr_togli") else T("pr_metti")
         if pr_spog == nil then
             pr_spog = Prompt.at(S.x, S.y, S.z + 1.0, testo)
@@ -3535,6 +3617,7 @@ vise.on_tick(function(dt: number)
         introduzione.voci_file.controlla()
     end
     if rotto >= 5 then
+        pcall(Messaggi.via) -- i messaggi di Hargrove non restano a Lucia: a ogni giro, finche' riesce
         return
     end
     local ok, err = pcall(function()
@@ -3549,6 +3632,8 @@ vise.on_tick(function(dt: number)
                 log("una funzione indispensabile e' ferma: serve riavviare il gioco")
                 avviso(T("t_operazioni"), T("riavvia"))
             end
+            pcall(Messaggi.via) -- non si sa piu' se c'e' Lucia: a ogni giro, finche' riesce
+            pcall(Cassone.poltrona.via)
             table.clear(voglio)
             return
         end
@@ -3616,6 +3701,12 @@ vise.on_tick(function(dt: number)
             Cassone.armi.errore = tostring(erra2)
             log("armi: errore: " .. tostring(erra2))
         end
+        local okp, errp = pcall(Cassone.poltrona.passo, p, px, py :: number, pz :: number, dt, libero)
+        if not okp and Cassone.poltrona.errore ~= tostring(errp) then
+            Cassone.poltrona.errore = tostring(errp)
+            log("poltrona: errore: " .. tostring(errp))
+            pcall(Cassone.poltrona.via) -- mai seduto per sempre
+        end
         local okv, errv = pcall(Cassone.veicoli.passo, dt, p)
         if not okv and Cassone.veicoli.errore ~= tostring(errv) then
             Cassone.veicoli.errore = tostring(errv)
@@ -3625,6 +3716,15 @@ vise.on_tick(function(dt: number)
         if not okr then
             log("rinforzi: errore: " .. tostring(errr))
             pcall(Rinforzi.guasto)
+        end
+        local v = Rinforzi.pagina(op)
+        local okm1, errm1 = pcall(Messaggi.arrivo, if op then op.covo.nome else nil, v ~= nil and v.pronto and v.resta == Rinforzi.MASSIMO and not op.sparato and libero, function(): boolean
+            local oks, m = call("ENTITY::GET_ENTITY_SPEED", "h->f32", p)
+            return oks and type(m) == "number" and m < 8 and Messaggi.jason(p) == true
+        end, dt)
+        if not okm1 and errm1 ~= messaggi_errore then
+            messaggi_errore = errm1
+            log("messaggi: errore: " .. tostring(errm1))
         end
         local okg, errg = pcall(Messaggi.passo, p, dt, libero)
         if not okg and errg ~= messaggi_errore then
@@ -3678,6 +3778,7 @@ vise.on_tick(function(dt: number)
             pcall(Casa.via)
             pcall(Baule.via)
             pcall(Busta.via)
+            pcall(Cassone.poltrona.via)
             pcall(Cassone.arredo.via)
             pcall(Cassone.armi.via)
             pcall(Cassone.rottame.via)
@@ -3694,9 +3795,11 @@ vise.on_unload(function(motivo: any)
     if motivo ~= "shutdown" then -- a gioco che si chiude le funzioni del gioco non rispondono piu'
         pcall(Baule.via)
         pcall(Busta.via)
+        pcall(Cassone.poltrona.via)
         pcall(Cassone.arredo.via)
         pcall(Cassone.armi.via)
         pcall(Cassone.rottame.via)
+        pcall(Messaggi.via)
         pcall(via_mappa)
         pcall(Casa.via)
         if blip_covo then

@@ -11,7 +11,7 @@
 -- Fuori dalla contea di Vice-Dale (c.contea) Hargrove manda solo dopo la promozione al grado 2; prima nemmeno per ripiego, e
 -- nemmeno nei covi scoperti dal giocatore, dove la contea non si sa. Il primo ordine da li' in poi e' fuori, con ord_fuori_1.
 -- K = quello di assalto_prova piu': grado(), lista() (l'elenco e' aperto), paga_detta(),
--- in_coda(inizio), scarta(inizio), base = { x, y } (la Paradise Taxi)
+-- in_coda(inizio), scarta(inizio), frase(gruppo) (un codice a caso), base = { x, y } (la Paradise Taxi)
 local M: any = {}
 local K: any = nil
 local A: any = nil -- gli attrezzi di assalto_intro
@@ -258,7 +258,9 @@ end
 local function offerto(p: string, dt: number)
     local c = M.covo()
     if not c then
-        offri("covo sconosciuto")
+        if libero() then -- se no c'e' ancora la refurtiva di la' da consegnare
+            offri("covo sconosciuto")
+        end
         return
     end
     local o = K.op()
@@ -402,17 +404,22 @@ function M.contanti(nome: string): boolean
     domani("ripulito, solo contanti")
     return K.grado() <= (K.D.prom.gr or 0) and not K.D.prom.att -- promosso: prima lo vuole incontrare
 end
--- "Rifiuta l'incarico" nell'app, gia' confermato. Con l'assalto aperto no: prima si annulla quello
-function M.rifiuta(): boolean
+-- si puo' dire di no all'ordine? Con l'assalto aperto no: prima si annulla quello
+function M.rifiutabile(): boolean
     local c, o = M.covo(), K.op()
-    if not c or A.R().si ~= true or (o and o.covo.nome == c.nome) then
+    return c ~= nil and A.R().si == true and not (o and o.covo.nome == c.nome)
+end
+-- "Rifiuta l'incarico" nell'app, o "Trovane un altro" in WhatUp, gia' confermato
+function M.rifiuta(): boolean
+    if not M.rifiutabile() then
         return false
     end
+    local c = M.covo()
     if K.in_coda("ord_fuori_1") then -- non l'ha mai letto: vale ancora
         K.D.prom.fuori = nil
     end
     K.scarta("ord_") -- se non e' ancora arrivato
-    K.manda("ris_no_" .. tira(2))
+    K.manda(K.frase("ris_no"))
     K.ordine.nuovo()
     ricorda(c.nome)
     stato("aspetta", nil, "rifiutato " .. c.nome)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0
+
+- **Hargrove texts you on WhatUp**, the phone's own messages app, with his name and picture. Press up when a message comes in to open his chat. The messages you already have are there too.
+- **You can answer him:** confirm an order, ask where it was, turn it down, ask about your pay, and a few words after a raid. Replies show up under his last message, only while they make sense.
+- **The squad, by text:** when you get to the hideout Hargrove texts you, and you can answer him to send the squad. The button in the app is still there.
+- **Close the operation by text:** after a hand-in, tell him you are done, or that you are going back for the rest.
+- **More varied messages:** Jason and Hargrove no longer write the same lines at every hand-in, and a second bag, a rich one or a poor one may get a line of its own.
+- **Only for Jason:** when you play as Lucia, the contact and the chat are gone from the phone. They come back with Jason.
+- The Paradise Taxi app no longer has a chat page. Everything else in it is the same. If VISE cannot put the messages in WhatUp, they stay in the app as before.
+- **An armchair in the trailer.** Sit down and relax, as Jason or as Lucia. Move or press the prompt again to get up.
+- **One hideout less:** PTT Youngin - Southside 2 is gone from the list. Its gang only appears in the Ultimate Edition, so it was always empty. If it was your current order, Hargrove sends you another one.
+- Tested on VISE 1.2.6.
+
 ## 0.8.0
 
 - **A gun locker in the trailer (optional).** Stand in front of it and press the button to open the game's own weapon page. It needs Homestead 0.6.0 or later. Without Homestead the locker is not there, and nothing else changes. The first time, the 3D weapon can take a few seconds to appear.

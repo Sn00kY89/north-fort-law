@@ -26,7 +26,7 @@ M.live = false
 M.sel = 1
 M.confirmUntil = nil :: number? -- X: waiting for the second press
 M.refuseUntil = nil :: number? -- turning down Hargrove's order: waiting for the second press
-M.page = "cover" -- or "ordine", "covi", "chat", "grado", "paga"
+M.page = "cover" -- or "ordine", "covi", "chat", "grado", "paga". Hargrove's messages are in WhatUp: "chat" is there only when VISE cannot put them
 M.talk = nil :: string? -- on the chat page: whose conversation is open; nil = the list
 M.web = nil :: any -- assalto_web.luau, or nil
 M.sprites, M.dropped = 0, 0 -- drawn in the last tick, and left out because over the limit
@@ -521,7 +521,8 @@ end
 local function blackPages(): { string }
     local l = ctx.pagine()
     if webOn() and (l[1] == "ordine" or l[1] == "covi") then
-        return { "riepilogo", l[1], "chat", "grado" }
+        table.insert(l, 1, "riepilogo")
+        table.remove(l, table.find(l, "paga")) -- it is inside the rank
     end
     return l
 end
@@ -530,7 +531,7 @@ end
 local function pages(): { string }
     local l = blackPages()
     if M.page ~= "cover" and not table.find(l, M.page) then
-        turn(l[1])
+        turn(l[1] or "cover")
     end
     return l
 end
@@ -647,7 +648,7 @@ function M.input(c: any): boolean
         if back then
             return true
         elseif jason and M.live and hit("Y", "Y") then
-            turn(blackPages()[1])
+            turn(blackPages()[1] or "cover")
         end
         return false
     elseif back and M.talk then
@@ -772,7 +773,7 @@ local function cover(jason: boolean)
         row(y, ctx.testo("cop_auto"), ctx.testo("cop_officina"))
     end
     box(16, H - 66, W - 32, 1, TAXI.mid, 0.5)
-    if jason then -- Lucia never sees that there is more
+    if jason and #ctx.pagine() > 0 then -- Lucia never sees that there is more
         local new = ctx.nuovi()
         local x = key(20, H - 50, "Y", TAXI.dark, TAXI.white)
         setFont(18)
@@ -1137,6 +1138,9 @@ local function rankPage()
         write(32, TOP + 141, ctx.testo("gra_incontro"), COL.blue)
     end
     local y = TOP + h + 12
+    if #ctx.pagine() == 1 and ctx.senza_ordine() then -- gear on with no order yet, and no order page to say it
+        y = paragraph(y, ctx.testo("senza_ordine"), 17, COL.gold) + 8
+    end
     small(false, y, ctx.testo("ord_perc"), string.format("%d%%", g.pct))
     small(true, y, ctx.testo("pag_ultima"), g.ultima, COL.gold)
     y += 104
@@ -1478,7 +1482,7 @@ local function tellWeb(jason: boolean)
     if M.page == "cover" then
         local v = ctx.copertina()
         local new = ctx.nuovi()
-        v.soci = if not jason then nil elseif new > 0 then string.format(ctx.testo("cop_soci_nuovi"), new) else ctx.testo("cop_soci")
+        v.soci = if not jason or #ctx.pagine() == 0 then nil elseif new > 0 then string.format(ctx.testo("cop_soci_nuovi"), new) else ctx.testo("cop_soci")
         v.taxi = {}
         for i, taxi in { 12, 31, 45 } do
             v.taxi[i] = { n = string.format(ctx.testo("cop_taxi"), taxi), pausa = i == v.pausa }
