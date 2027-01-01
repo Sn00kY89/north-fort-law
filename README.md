@@ -3,6 +3,8 @@
 A **VISE package for GTA VI (VODKA)**: raid the game's gang hideouts with the police on your side.
 The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit**, a separate plugin (see Requirements).
 
+**Latest version: 0.8.0** - an optional gun locker in the trailer. [Download](https://github.com/Sn00kY89/north-fort-law/releases/latest) | [What changed](CHANGELOG.md)
+
 ---
 
 ## What it does
@@ -33,14 +35,14 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
 
 - GTA VI on VODKA with **[VISE](https://github.com/letilav0/VISE)** 1.0.0 or later (last tested on 1.2.1), and its standard `scripts/lib` modules: `game_ui`, `menu_bridge`, `prompt_helpers` and `npc_director`.
 - **[phone-kit](https://github.com/dazacode/phone-kit)** by dazacode (tested on 0.3.0), which draws the phone app. Recommended: without it the mod works, with a simpler app. It is a separate download: install it first, following its own page. It needs Windows 10 or 11 with the Microsoft Edge WebView2 runtime (part of Windows 11), and uses about 300-500 MB of memory once an app is open. If you already have a mod that uses it, such as Vice Business Empire, you have it.
-- Optional: **Homestead** by seven, 0.6.0 or later, for the gun locker in the trailer. The page is opened by Homestead, through the function seven added for other mods: thank you! A script cannot call it, so the package has a small native plugin, `plugins/NorthFortLawArmadio.asi`: it only passes the request on. VISE loads it from the package; delete the file if you do not want it, and there is no gun locker.
+- Optional: **Homestead** by seven, 0.6.0 or later, for the gun locker in the trailer. The page is opened by Homestead, through the function seven added for other mods: thank you! A script cannot call it, so the package has a small native plugin, `plugins/NorthFortLawArmadio.asi`: it only passes the request on. VISE loads it from the package; delete the file if you do not want it, and there is no gun locker. The plugin is not signed, so an antivirus may warn about it.
 - Frame-generation safe mode is fine: the script never uses the ImGui overlay.
 
 ## Install
 
 1. **Close the game.**
 2. Install **phone-kit**, if you do not have it: the game folder must have `plugins/phone-kit.asi` and `plugins/PhoneKit/phone-kit-host.exe`. If your antivirus blocks the second one, you get the simpler app.
-3. Download this repository (**Code → Download ZIP**), open the zip and copy the **`packages`** and **`scripts`** folders into the game folder, the one with `vodka.exe`:
+3. Download the zip from the **[latest release](https://github.com/Sn00kY89/north-fort-law/releases/latest)** (the file `north-fort-law-<version>.zip` under Assets), open it and copy the **`packages`** and **`scripts`** folders into the game folder, the one with `vodka.exe`:
 
    ```text
    game folder (vodka.exe)
@@ -57,6 +59,15 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
 5. When he orders the first raid, go to **Paradise Taxi**, across from the casino in Balsero, and meet the staff. Then go to the **trailer** (both are on the map) and press the prompt at the metal locker to put on the gear. The order is in the app: with Jason, open it and press Y.
 
 To play the story again from the beginning: **F4 → CODENAME: NORTH FORT LAW - Advanced options → Start over**.
+
+## Update
+
+1. Take the gear off at the trailer and save.
+2. **Close the game.**
+3. Delete the folder `packages/north-fort-law`.
+4. Copy the new `packages` and `scripts` folders into the game folder, as in the installation.
+
+Your rank, story and uncollected pay are kept: they are in the story save. For the gun locker, also update **Homestead** to 0.6.0 or later.
 
 ## Uninstall
 
