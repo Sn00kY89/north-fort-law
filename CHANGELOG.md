@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- **A gun locker in the trailer (optional).** Stand in front of it and press the button to open the game's own weapon page. It needs Homestead 0.6.0 or later. Without Homestead the locker is not there, and nothing else changes. The first time, the 3D weapon can take a few seconds to appear.
+- Thanks to seven, who added the function to Homestead so that other mods can use it.
+- The package now has a small native plugin, `plugins/NorthFortLawArmadio.asi`. It only passes the request on to Homestead: no hooks, no files, no network. If you do not want it, delete the file: only the gun locker goes away.
+
 ## 0.7.0
 
 - **A trailer in Balsero is your new hideout.** The gear locker and your pay moved there from the workshop. The front door opens by itself when you come, and the trailer has its own map icon: the police shield. The workshop now has a taxi.

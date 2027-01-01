@@ -2,6 +2,7 @@
   "schema": "vise.mod.v1",
   "id": "north-fort-law",
   "name": "CODENAME: NORTH FORT LAW",
-  "version": "0.7.0",
-  "entry": "scripts/main.luau"
+  "version": "0.8.0",
+  "entry": "scripts/main.luau",
+  "plugins": ["plugins/NorthFortLawArmadio.asi"]
 }

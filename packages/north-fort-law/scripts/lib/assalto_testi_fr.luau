@@ -23,7 +23,7 @@ return {
     baule_taxi = "Le taxi est encore là : mets le sac dans son coffre.",
     baule_riapri = "Le sac n'a pas pu être lu. Rouvre le coffre.",
     borsone_ignoto = "Le sac que tu as en main ne peut pas être compté : mets-le à l'épaule, puis dans le coffre.",
-    t_busta = "Coffre-fort", pr_busta = "Maintiens : prendre ta paie", pr_birra = "Prendre une bière",
+    t_busta = "Coffre-fort", pr_busta = "Maintiens : prendre ta paie", pr_birra = "Prendre une bière", pr_armi = "Armoire à armes",
     busta_presa = "Tu as pris %s en liquide.",
     busta_resta = "Tu as pris %s en liquide. Tes poches sont pleines : il reste %s dans le coffre-fort.",
     busta_piena = "Tu as déjà %s sur toi : dépose-les et reviens, le reste attend dans le coffre-fort.",

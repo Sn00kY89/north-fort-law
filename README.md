@@ -10,6 +10,7 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
 - **A story.** Lieutenant Hargrove, SWAT, thinks somebody warns the gangs before his raids. He texts Jason, meets him in person at night and puts him to the test; then he orders one raid at a time and wants to see him again at every promotion. The meetings are voiced in English, with subtitles.
 - **Two places in Balsero, a few hundred metres apart.** The **trailer** is your hideout: the gear is in a metal locker, and your pay waits in the safe. Its front door opens by itself when you come. **Paradise Taxi** is the cover: the contraband goes into the old wreck in its workshop. The cab and the people inside go away as you arrive, so you can drive in and shut the door.
 - **Assault gear.** At the metal locker in the trailer you put on a SWAT-style outfit built on top of your own clothes. Taking it off later gives your clothes back.
+- **Gun locker (optional).** With **Homestead** 0.6.0 or later, a gun locker stands in the trailer: press the prompt in front of it to open the game's own weapon page. Without Homestead it is not there, and nothing else changes. The first time, the 3D weapon can take a few seconds to appear.
 - **Paradise Taxi app on the phone.** Outside it is the dull app of a taxi firm, and that is all Lucia ever sees. With Jason, **Y** opens the black side: a summary, the order with the hideout's file (map, distance, and a handwritten note by Hargrove for each of the 42 hideouts), the chat, rank and pay (Left / Right to change page, X twice to confirm, B back to the taxis). The new look needs **phone-kit** (see Requirements); without it you get a simpler app that does the same things, without the summary, the map and the notes.
 - **42 hideouts of the game**, given out one by one by Hargrove. The whole list opens only at the highest rank, Commander:
   - the 15 criminal camps;
@@ -32,6 +33,7 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
 
 - GTA VI on VODKA with **[VISE](https://github.com/letilav0/VISE)** 1.0.0 or later (last tested on 1.2.1), and its standard `scripts/lib` modules: `game_ui`, `menu_bridge`, `prompt_helpers` and `npc_director`.
 - **[phone-kit](https://github.com/dazacode/phone-kit)** by dazacode (tested on 0.3.0), which draws the phone app. Recommended: without it the mod works, with a simpler app. It is a separate download: install it first, following its own page. It needs Windows 10 or 11 with the Microsoft Edge WebView2 runtime (part of Windows 11), and uses about 300-500 MB of memory once an app is open. If you already have a mod that uses it, such as Vice Business Empire, you have it.
+- Optional: **Homestead** by seven, 0.6.0 or later, for the gun locker in the trailer. The page is opened by Homestead, through the function seven added for other mods: thank you! A script cannot call it, so the package has a small native plugin, `plugins/NorthFortLawArmadio.asi`: it only passes the request on. VISE loads it from the package; delete the file if you do not want it, and there is no gun locker.
 - Frame-generation safe mode is fine: the script never uses the ImGui overlay.
 
 ## Install
@@ -43,7 +45,7 @@ The whole mod is one folder in `packages`. Its phone app is drawn by **phone-kit
    ```text
    game folder (vodka.exe)
    ├── packages
-   │   └── north-fort-law            the whole mod: scripts, voices, icons
+   │   └── north-fort-law            the whole mod: scripts, voices, icons, a small plugin
    └── scripts
        └── phone_kit
            └── apps

@@ -1,9 +1,9 @@
--- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.7.0.
+-- CODENAME: NORTH FORT LAW - a VISE (VODKA) Luau script for GTA VI. Version 0.8.0.
 -- Raid the game's gang hideouts with the police on your side. Put on the gear in the trailer in Balsero, clear the hideout
 -- Lieutenant Hargrove orders in the phone app, take the illegal goods and hand them in at the Paradise Taxi workshop. At midnight the police
 -- collect them, and your share waits in cash in the trailer's safe. How to install and use it: README.md.
 
-local VERSIONE = "0.7.0"
+local VERSIONE = "0.8.0"
 -- decide solo come parte un giocatore nuovo: true = con la storia, niente app e nessun covo finche' Hargrove non gli scrive (deciso dall'utente, 28/12);
 -- false = con l'app e tutti i covi, come nella 0.5.0: serve solo ai controlli
 local INTRO_PRONTA = true
@@ -1608,6 +1608,7 @@ local function lascia_operazione()
     Baule.scorda()
     Busta.scorda()
     Cassone.arredo.scorda()
+    Cassone.armi.scorda()
     Cassone.rottame.scorda()
     Cassone.prima = nil
 end
@@ -2130,6 +2131,14 @@ Cassone.arredo.inizia({ log = log, Cassone = Cassone, esiste = esiste, D = D, sa
 end, casa = function(): boolean
     return D.intro.fase == "attivo" or D.intro.fase == "consegna"
 end })
+-- l'armadio delle armi della roulotte, solo con Homestead e il nostro plugin (lib\assalto_armi.luau)
+Cassone.armi = require("@/assalto_armi")
+Cassone.armi.inizia({ log = log, T = T, Prompt = Prompt, calmo = Cassone.calma, cede = via_prompt, sua = function(): boolean
+    return D.spogliatoio ~= nil
+end, occupato = function(): boolean
+    return op ~= nil and (op.fase == "pronti" or op.fase == "assalto") or vestire ~= nil or ritiro ~= nil or Busta.tasto() or Cassone.rottame.occupato()
+end })
+Cassone.arredo.aggiungi(Cassone.armi.MOBILE)
 -- "Chiama rinforzi" (lib\assalto_rinforzi.luau)
 Cassone.veicoli = require("@/assalto_veicoli")
 Cassone.veicoli.inizia({ log = log, annuncia = Cassone.annuncia })
@@ -3337,7 +3346,7 @@ local function prompt_passo(p: string, px: number, py: number, dt: number)
         end
     end
     local S = D.spogliatoio
-    if S and dist(px, py, S.x, S.y) < 25 then
+    if S and dist(px, py, S.x, S.y) < 25 and not Cassone.armi.tasto() then -- mai insieme a quello delle armi
         local testo = if in_tenuta then T("pr_togli") else T("pr_metti")
         if pr_spog == nil then
             pr_spog = Prompt.at(S.x, S.y, S.z + 1.0, testo)
@@ -3602,6 +3611,11 @@ vise.on_tick(function(dt: number)
                 log(nome .. ": errore: " .. tostring(errb))
             end
         end
+        local oka2, erra2 = pcall(Cassone.armi.passo, p, px, py :: number, pz :: number, dt, libero) -- dopo la busta: vede se c'e' il suo tasto
+        if not oka2 and Cassone.armi.errore ~= tostring(erra2) then
+            Cassone.armi.errore = tostring(erra2)
+            log("armi: errore: " .. tostring(erra2))
+        end
         local okv, errv = pcall(Cassone.veicoli.passo, dt, p)
         if not okv and Cassone.veicoli.errore ~= tostring(errv) then
             Cassone.veicoli.errore = tostring(errv)
@@ -3665,6 +3679,7 @@ vise.on_tick(function(dt: number)
             pcall(Baule.via)
             pcall(Busta.via)
             pcall(Cassone.arredo.via)
+            pcall(Cassone.armi.via)
             pcall(Cassone.rottame.via)
             pcall(introduzione.via, "errore")
             avviso(T("mod"), T("fermata"))
@@ -3680,6 +3695,7 @@ vise.on_unload(function(motivo: any)
         pcall(Baule.via)
         pcall(Busta.via)
         pcall(Cassone.arredo.via)
+        pcall(Cassone.armi.via)
         pcall(Cassone.rottame.via)
         pcall(via_mappa)
         pcall(Casa.via)

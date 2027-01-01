@@ -143,6 +143,10 @@ local function via_prompt()
         prompt = nil
     end
 end
+-- il nostro tasto si vede
+function M.tasto(): boolean
+    return prompt ~= nil
+end
 -- vero quando Jason ha tenuto premuto abbastanza
 local function tenuto(id: number, dt: number): boolean
     local giu = vise.input.pad_is_down("Y") or vise.input.is_down("F")

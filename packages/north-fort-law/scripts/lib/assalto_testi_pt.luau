@@ -23,7 +23,7 @@ return {
     baule_taxi = "O táxi ainda está aqui: ponha a bolsa no porta-malas dele.",
     baule_riapri = "A bolsa não foi lida. Abra o porta-malas de novo.",
     borsone_ignoto = "A bolsa na sua mão não pode ser contada: ponha no ombro e depois no porta-malas.",
-    t_busta = "Cofre", pr_busta = "Segure: pegar o pagamento", pr_birra = "Pegar uma cerveja",
+    t_busta = "Cofre", pr_busta = "Segure: pegar o pagamento", pr_birra = "Pegar uma cerveja", pr_armi = "Armário de armas",
     busta_presa = "Você pegou %s em dinheiro vivo.",
     busta_resta = "Você pegou %s em dinheiro vivo. Não cabe mais no bolso: ficam %s no cofre.",
     busta_piena = "Você já está com %s: deposite e volte, o resto fica no cofre.",

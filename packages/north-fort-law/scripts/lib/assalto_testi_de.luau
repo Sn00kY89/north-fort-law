@@ -23,7 +23,7 @@ return {
     baule_taxi = "Das Taxi steht noch hier: Leg die Tasche in seinen Kofferraum.",
     baule_riapri = "Die Tasche wurde nicht gelesen. Öffne den Kofferraum noch einmal.",
     borsone_ignoto = "Die Tasche in deiner Hand lässt sich nicht zählen: erst auf die Schulter, dann in den Kofferraum.",
-    t_busta = "Tresor", pr_busta = "Halten: Lohn abholen", pr_birra = "Bier nehmen",
+    t_busta = "Tresor", pr_busta = "Halten: Lohn abholen", pr_birra = "Bier nehmen", pr_armi = "Waffenschrank",
     busta_presa = "Du hast %s in bar genommen.",
     busta_resta = "Du hast %s in bar genommen. Mehr passt nicht in die Tasche: Im Tresor bleiben %s.",
     busta_piena = "Du hast schon %s dabei: Zahl das Geld ein und komm wieder, der Rest bleibt im Tresor.",

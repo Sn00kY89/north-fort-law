@@ -9,7 +9,17 @@ local Nativi = require("@/assalto_nativi") -- una funzione che fallisce dentro i
 local K: any = nil
 
 M.ARMADIO = { nome = "armadietto", modello = "0xBE5C4E13D5DF45FE", x = -2677.70, y = 589.10, z = 3.02, yaw = -92 } -- vise-validate: model-hash (prop_am_locker_02b)
-local MOBILI = { M.ARMADIO }
+local MOBILI: { any } = { M.ARMADIO }
+-- un mobile in piu': q.se() dice se adesso ci deve essere (assalto_armi.luau)
+function M.aggiungi(q: any)
+    for i, m in MOBILI do
+        if m.nome == q.nome then
+            MOBILI[i] = q
+            return
+        end
+    end
+    table.insert(MOBILI, q)
+end
 -- la base e' una sola per tutti, qui (deciso dall'utente, 30/12)
 M.SPOGLIATOIO = { x = -2678.66, y = 589.13, z = 4.044 } -- davanti alle ante dell'armadietto
 local VICINO, LONTANO, ASPETTA, PROVE = 60, 90, 60, 3 -- metri; metri; secondi per un oggetto chiesto; richieste a testa
@@ -122,7 +132,7 @@ function M.passo(px: number, py: number, dt: number)
     for i = 0, #MOBILI - 1 do
         local q = MOBILI[(primo - 1 + i) % #MOBILI + 1]
         local d = lontano(px, py, q.x, q.y)
-        if d > LONTANO or not K.D.spogliatoio then
+        if d > LONTANO or not K.D.spogliatoio or q.se and not q.se() then
             via(q)
             if stato[q.nome] then
                 stato[q.nome].prove = 0
